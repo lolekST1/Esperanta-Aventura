@@ -1,22 +1,25 @@
 #!/usr/bin/env node
-// Generuje nagrania lektorskie (mp3) przez OpenAI TTS dla wszystkich kwestii
+// Generuje nagrania lektorskie (mp3) przez Google Gemini TTS dla wszystkich kwestii
 // gry i zapisuje js/data/audioManifest.js, którą js/audio.js odczytuje
 // w runtime: jeśli dla danej pary (tekst, profil głosu) istnieje nagranie,
 // gra odtwarza JE zamiast syntezy Web Speech — Web Speech zostaje jako
 // fallback dla wszystkiego, co nie zostało (jeszcze) nagrane.
 //
 // Użycie:
-//   OPENAI_API_KEY=sk-... node tools/generate-tts.mjs
+//   GOOGLE_TTS_API_KEY=... node tools/generate-tts.mjs     # wymaga też ffmpeg
 //   node tools/generate-tts.mjs --dry-run   # lista fraz, bez wywołań API
 //   node tools/generate-tts.mjs --regen "ĵ|sciur|donaco"
-//     # wymuś PONOWNE nagranie fraz pasujących do regexa (np. po poprawie
-//     # reguł wymowy niżej stare pliki mają starą, złą wymowę)
+//     # wymuś PONOWNE nagranie fraz pasujących do regexa
+//   node tools/generate-tts.mjs --all       # nagraj od nowa wszystko
+//
+// W sesji chmurowej klucz dokleja proxy: GOOGLE_TTS_API_KEY=x NODE_USE_ENV_PROXY=1
 //
 // Bezpieczne do przerwania i ponownego uruchomienia — pomija kwestie, dla
 // których plik mp3 już istnieje na dysku i jest wpisany w manifeście.
 
-import { writeFile, mkdir, stat } from "node:fs/promises";
+import { writeFile, mkdir, stat, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -24,34 +27,36 @@ import { ZONES } from "../js/data/zones.js";
 import { STORY } from "../js/data/story.js";
 import { NARRATOR, REWARD_VOICE } from "../js/audio.js";
 import { AVATAR_TYPES, AVATAR_COLORS } from "../js/art.js";
+import { CONTENT_STRINGS } from "../js/data/i18n.js";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const AUDIO_DIR = path.join(ROOT, "assets", "audio");
 const MANIFEST_PATH = path.join(ROOT, "js", "data", "audioManifest.js");
 
-const MODEL = process.env.OPENAI_TTS_MODEL ?? "gpt-4o-mini-tts";
-const API_URL = "https://api.openai.com/v1/audio/speech";
+// Limit na zwykłym koncie to 100 nagrań DZIENNIE na model, dlatego role są
+// podzielone między dwa modele (każda postać mówi zawsze z jednego). Po
+// wyczerpaniu limitu skrypt kończy pracę, a kolejne uruchomienie dogrywa resztę.
+const FLASH_38 = "gemini-3.8-flash-tts";
+const FLASH_31 = "gemini-3.1-flash-tts-preview";
+const JUDGE = process.env.GOOGLE_JUDGE_MODEL ?? "gemini-3.1-pro-preview";
+const API = "https://generativelanguage.googleapis.com/v1beta/models";
+const PARALLEL = 4;
+const MAX_TAKES = 3;
+const PREFIX = "g-"; // nagrania Google; pliki bez niego to stare OpenAI — do wymiany
 
-// Głosy zweryfikowane ręcznie na próbkach "Trovu la sciuron!" (patrz
-// README, Faza 2): dobre — marin, nova, sage, coral; ZAKAZANE — shimmer,
-// cedar, verse (gorsza wymowa esperanckich skupisk spółgłosek, np.
-// "sciuro" czytane jak angielskie "sh..."). Ośmiu ról dzieli te cztery
-// zweryfikowane głosy — różnicowane tempem (speed) i stylem (instructions,
-// działa tylko z modelem gpt-4o-mini-tts). Wyjątek: drako dostał "onyx"
-// (żaden ze sprawdzonych głosów nie brzmi jak głęboki, dramatyczny smok) —
-// NIEZWERYFIKOWANY jeszcze przez odsłuch, do potwierdzenia. Nubeto (chmurka)
-// dostał "sage" jak Urso/Strigo, ale z wyższym tempem/tonem instrukcji —
-// również NIEZWERYFIKOWANY jeszcze przez odsłuch.
+// Styl podajemy JEDNYM krótkim poleceniem "Say ..., in Esperanto:". Dłuższe
+// instrukcje model czyta na głos razem z tekstem, a systemInstruction
+// odrzuca (400). Bez dopisku "in Esperanto" myli "sciuro" z "ŝiuro".
 const ROLES = {
-  narrator: { voice: "marin", speed: 0.95, instructions: "Warm, clear, neutral storyteller voice for a children's language-learning app." },
-  reward: { voice: "marin", speed: 0.7, instructions: "Speak the single word slowly and very clearly, like teaching pronunciation to a young child." },
-  vulpo: { voice: "nova", speed: 1.15, instructions: "Quick, bright, playful young fox — high energy and friendly." },
-  urso: { voice: "sage", speed: 0.75, instructions: "Slow, warm, deep, gentle bear — sleepy and kind." },
-  papago: { voice: "coral", speed: 1.1, instructions: "Squawky, high-pitched, cheerful parrot — slightly repetitive and theatrical." },
-  strigo: { voice: "sage", speed: 0.9, instructions: "Calm, wise, thoughtful owl speaking softly and deliberately." },
-  kankro: { voice: "coral", speed: 1.05, instructions: "Lively, upbeat, energetic crab at the beach." },
-  drako: { voice: "onyx", speed: 0.7, instructions: "Deep, dramatic, booming ancient dragon guardian — slow and powerful." },
-  nubeto: { voice: "sage", speed: 0.8, instructions: "Soft, dreamy, gentle little cloud — light and airy, speaks slowly with a soothing, floaty quality." },
+  narrator: { model: FLASH_31, voice: "Sulafat", style: "in a warm, clear storyteller voice" },
+  reward: { model: FLASH_38, voice: "Sulafat", style: "slowly and very clearly, like teaching a small child a new word" },
+  vulpo: { model: FLASH_31, voice: "Puck", style: "as a bright, playful young fox" },
+  urso: { model: FLASH_31, voice: "Algieba", style: "as a slow, deep, gentle, sleepy bear" },
+  papago: { model: FLASH_31, voice: "Laomedeia", style: "as a squawky, high-pitched, cheerful parrot" },
+  strigo: { model: FLASH_38, voice: "Gacrux", style: "as a calm, wise old owl, softly" },
+  kankro: { model: FLASH_38, voice: "Sadachbia", style: "as a lively, energetic little crab" },
+  drako: { model: FLASH_31, voice: "Algenib", style: "as a deep, dramatic but friendly dragon, slowly" },
+  nubeto: { model: FLASH_38, voice: "Achernar", style: "as a soft, dreamy little cloud, slowly" },
 };
 
 // Kilka stałych kwestii interfejsu, których nie ma w zones.js/story.js —
@@ -62,134 +67,8 @@ const NARRATOR_UI_LINES = [
   "Vi esploris la tutan Esperantion! Ĉiuj estas dankemaj al vi!", // main.js — finał wyspy
   "Kiu vi estas? Elektu!", // story.js — wybór awatara
   "Bonege! Ek al la aventuro!", // story.js — start po wyborze awatara
+  "Elektu la koloron!", // story.js — wybór koloru
 ];
-
-// Rozbija trudne skupiska spółgłosek i ziew samogłoskowy myślnikiem, żeby
-// model nie zlewał ich w jeden obcy dźwięk (np. "sciuro" czytane jak
-// angielskie "sh...", "papilio" jak jedna sklejona sylaba zamiast
-// papili-o). Działa WYŁĄCZNIE na tekst wysyłany do OpenAI — manifest
-// nadal jest kluczowany oryginalnym tekstem z zones.js/story.js.
-// Całe słowa, które model skłonny jest odczytać jak identycznie/podobnie
-// zapisane słowo angielskie zamiast esperanckiej fonetyki (ten sam problem
-// co "birdon"→angielskie "bird" udokumentowany w js/audio.js). Rozbicie
-// myślnikiem łamie dopasowanie do angielskiego słowa, nie zmieniając
-// esperanckiej wymowy (myślnik brzmi co najwyżej jak mikropauza).
-const LOOKALIKE_WORDS = {
-  Brave: "Bra-ve",
-  brave: "bra-ve",
-};
-
-// Słowa złożone, gdzie granica członów musi zostać słyszalna, bo inaczej
-// spółgłoska zlewa się z kolejnym członem w obcy dźwięk (np. "ĉielarko"
-// czytane jakby zaczynało się od "larko" zamiast ĉiel+arko). Klucze to
-// forma PO regule ziewu samogłoskowego niżej (i([aeou])→i-$1) — bez tego
-// "ĉielarko" najpierw stałoby się "ĉi-elarko" i nie dopasowałoby się tu.
-// Wartość to ostateczna, pożądana forma "ĉiel-arko" (jeden wyraźny podział
-// na granicy członów, bez dodatkowego rozbicia ĉi-el).
-const COMPOUND_BREAKS = {
-  "ĉi-elarko": "ĉiel-arko",
-  "ĉi-elarkon": "ĉiel-arkon",
-};
-
-// Nadpisy dla CAŁYCH tekstów — gdy ogólne reguły dają zły wynik w jednym
-// konkretnym przypadku. "sciuro" jako samotne słówko-nagroda (bardzo wolne
-// tempo) z zapisem "s'tsi-uro" wychodziło jako przeciągnięte "ssss-ci-uro";
-// zwarty zapis bez separatora czyta się poprawnie. W zdaniach ("Trovu la
-// sciuron!") ogólna reguła s'ts działa dobrze — nie ruszamy jej.
-const EXACT_TEXT_OVERRIDES = {
-  "sciuro": "stsi-uro",
-};
-
-function preprocessEsperantoForTTS(text) {
-  if (EXACT_TEXT_OVERRIDES[text]) return EXACT_TEXT_OVERRIDES[text];
-  let out = text;
-  for (const [word, safe] of Object.entries(LOOKALIKE_WORDS)) {
-    out = out.replace(new RegExp(`\\b${word}\\b`, "g"), safe);
-  }
-  // Poprawki per-słowo (usłyszane w praktyce na gotowych nagraniach):
-  out = out
-    // "saĝa" czytane "saga" (ĝ gubione) — "dj" niesie dźwięk [dż]
-    // w wielu ortografiach (Djibouti), model czyta je poprawnie.
-    .replace(/saĝ/g, "sadj")
-    .replace(/Saĝ/g, "Sadj")
-    // "ŝlosilo" czytane "ŝloŝilo" (asymilacja s→ŝ) — rozdzielenie członów
-    // izoluje czyste [s].
-    .replace(/ŝlosil/g, "ŝlo-sil")
-    .replace(/Ŝlosil/g, "Ŝlo-sil")
-    // "Bonege" czytane z miękkim g ("bonedże") — "ghe" jak we włoskim
-    // "spaghetti" wymusza twarde [g] przed e.
-    .replace(/Bonege/g, "Boneghe")
-    .replace(/bonege/g, "boneghe");
-  out = out
-    // "sc" = [s]+[ts]. Zapis z myślnikiem po pojedynczej spółgłosce
-    // ("s-tsiuro") model czytał jak NAZWĘ LITERY ("es-ciuro") — apostrof
-    // nie wywołuje tego efektu, a wciąż rozdziela zbitkę.
-    .replace(/SC/g, "S'TS")
-    .replace(/Sc/g, "S'ts")
-    .replace(/sc/g, "s'ts")
-    // UWAGA: reguły typu kn→k-n USUNIĘTE — "k-nabo" model czytał jako
-    // "kej-nabo" (nazwa litery K). Zbitki kn/gn/pn zostają w naturalnym
-    // zapisie; wymowę pilnują instrukcje niżej.
-    // W esperanto każda samogłoska jest osobną sylabą — nie ma dyftongów.
-    .replace(/i([aeou])/gi, "i-$1")
-    // Osobne "c" (poza "sc", już rozbite wyżej) = zawsze "ts" — bez tego
-    // model bywa skłonny czytać je jak angielskie "k" albo "s" (np.
-    // "donaco" jak angielskie "donako").
-    .replace(/C/g, "Ts")
-    .replace(/c/g, "ts")
-    // "ĵ" (dźwięk "ż"/ʒ) model czytał jak zwykłe "j" mimo instrukcji
-    // (usłyszane w praktyce: "manĝaĵojn" → "mandżajojn"). Zapis "zh" to
-    // standardowa angielska transkrypcja tego dźwięku ("measure") — model
-    // czyta ją poprawnie.
-    .replace(/Ĵ/g, "Zh")
-    .replace(/ĵ/g, "zh");
-  for (const [word, safe] of Object.entries(COMPOUND_BREAKS)) {
-    // Bez \b: \b w JS opiera się na \w (ASCII), więc nie rozpoznaje granicy
-    // przed "ĉ" — zwykłe globalne podstawienie działa poprawnie i jest
-    // bezpieczne dla tych konkretnych, unikalnych słów złożonych.
-    out = out.split(word).join(safe);
-  }
-  return out;
-}
-
-const PRONUNCIATION_RULES = `You are reading text written in Esperanto.
-
-Follow official Esperanto pronunciation strictly.
-
-General rules:
-* Pronounce every letter consistently according to Esperanto phonetics.
-* Every letter always has exactly one sound.
-* Stress always falls on the penultimate syllable.
-* Never apply English, Polish, Italian, Spanish, French or other language pronunciation rules.
-* Read naturally but articulate clearly, as if teaching beginners.
-
-Vowels:
-* a, e, i, o, u are always pure, short monophthongs (as in Spanish or Italian).
-* NEVER diphthongize vowels, especially word-final "-o": "strigo" ends in a
-  clean [o] like Spanish "como", never an English-style "oh-w" glide [oʊ].
-
-Consonants:
-* c = "ts" (as in "cats")
-* ĉ = "ch" (as in "church")
-* ĝ = "j" (as in "judge")
-* g = ALWAYS hard [g] as in "go", also before e and i ("bonege" = bo-ne-GE)
-* ĥ = voiceless velar fricative (similar to the "ch" in German "Bach")
-* ĵ = "s" in "measure"
-* r = tapped or rolled [r] (as in Spanish, Italian or Polish), NEVER the
-  English approximant [ɹ] — "tre", "Hura", "perfekte" all use a rolled r
-* ŝ = "sh"
-* j = consonantal "y"
-* ŭ = "w"-like glide, only in diphthongs (aŭ, eŭ)
-
-Important consonant clusters:
-* Pronounce every consonant separately. Never merge or soften consonant clusters.
-* The sequence "s'ts" (from "sc") is "s" followed immediately by "ts", never "sh", "sj", "sch", and NEVER the letter name "ess".
-* Word-initial clusters like "kn-", "gn-" are pronounced as one smooth cluster with BOTH sounds audible: "knabo" = [knabo] in one flow, NEVER "kay-nabo" or "k-nabo" with the letter name.
-
-Reading style:
-* Speak slowly and articulate each consonant clearly.
-* Make short natural pauses after commas and full stops.
-* Prioritize pronunciation accuracy over conversational speed.`;
 
 // Musi dawać IDENTYCZNY wynik co manifestKey() w js/audio.js.
 function profileKey(text, profile) {
@@ -232,6 +111,10 @@ function collectPhrases() {
       add(task.instruction, role, voice);
       if (task.reward?.word) add(task.reward.word, "reward", REWARD_VOICE);
     }
+    if (zone.catch) {
+      add(zone.catch.instruction, role, voice);
+      add(zone.catch.done, "reward", REWARD_VOICE);
+    }
     if (zone.skill) {
       add(zone.skill.line, role, voice);
       add(zone.skill.praise, role, voice);
@@ -245,6 +128,15 @@ function collectPhrases() {
     add(slide.text, role, slide.voice ?? NARRATOR);
   }
 
+  const ui = CONTENT_STRINGS.eo;
+  const papago = ZONES.arbaro.npc.voice;
+  for (const n of [...ui.numbers, ui.parrot, ...Object.values(ui.clothes)]) add(n, "reward", REWARD_VOICE);
+  add(ui.garden, "narrator", NARRATOR);
+  add(ui.gardenHello, "narrator", NARRATOR);
+  add(ui.wardrobe, "narrator", NARRATOR);
+  add(ui.echoPrompt, "papago", papago);
+  add(ui.echoSilent, "papago", papago);
+
   for (const line of NARRATOR_UI_LINES) add(line, "narrator", NARRATOR);
 
   // Kreator postaci wypowiada nazwy typów i kolorów jak słówka-nagrody
@@ -255,15 +147,14 @@ function collectPhrases() {
   return [...phrases.values()];
 }
 
-// Hash liczony z tekstu PO preprocesingu: gdy poprawimy reguły wymowy,
-// fraza dostaje NOWĄ nazwę pliku — PWA nie może podetknąć starego,
-// źle wymówionego mp3 z cache (cache'owanie nagrań jest wieczne per URL).
-function hashFileName(role, text) {
+// Hash z zawartości nagrania: nowe ujęcie = NOWA nazwa pliku, więc PWA nie
+// podetknie starego mp3 z cache (cache'owanie nagrań jest wieczne per URL).
+function hashFileName(role, mp3) {
   const hash = createHash("sha256")
-    .update(`${role}:${preprocessEsperantoForTTS(text)}`)
+    .update(mp3)
     .digest("hex")
     .slice(0, 12);
-  return `${role}-${hash}.mp3`;
+  return `${PREFIX}${role}-${hash}.mp3`;
 }
 
 async function fileExists(p) {
@@ -281,110 +172,186 @@ async function loadExistingManifest() {
   return { ...mod.AUDIO_MANIFEST };
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function gemini(apiKey, model, body) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`${API}/${model}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(120000),
+    }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
+    if (res.ok) return res.json();
+    const msg = await res.text();
+    if (msg.includes("PerDay")) throw Object.assign(new Error(`dzienny limit modelu ${model}`), { daily: model });
+    // 429/5xx/sieć: limit bywa minutowy — czekamy i próbujemy dalej.
+    if ((res.status === 429 || res.status >= 500 || res.status === 0) && attempt < 6) {
+      await sleep(8000 * (attempt + 1));
+      continue;
+    }
+    throw new Error(`Gemini ${model} ${res.status}: ${msg.slice(0, 300)}`);
+  }
+}
+
+// WAV/PCM → mp3 z obciętą ciszą i wyrównaną głośnością.
+function toMp3(audio, isWav) {
+  return new Promise((resolve, reject) => {
+    const input = isWav ? ["-i", "pipe:0"] : ["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0"];
+    const trim = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05";
+    const ff = spawn("ffmpeg", ["-v", "error", ...input,
+      "-af", `${trim},areverse,${trim},areverse,apad=pad_dur=0.12,loudnorm=I=-17:TP=-1.5:LRA=11`,
+      "-ar", "24000", "-ac", "1", "-b:a", "64k", "-f", "mp3", "pipe:1"]);
+    const out = [];
+    const err = [];
+    ff.stdout.on("data", (d) => out.push(d));
+    ff.stderr.on("data", (d) => err.push(d));
+    ff.on("error", reject);
+    ff.on("close", (c) => (c === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`ffmpeg: ${Buffer.concat(err)}`))));
+    ff.stdin.on("error", () => {});
+    ff.stdin.end(audio);
+  });
+}
+
 async function generateOne(apiKey, text, role) {
   const cfg = ROLES[role];
   if (!cfg) throw new Error(`Nieznana rola głosu: "${role}" (dodaj ją do ROLES w tym skrypcie)`);
-
-  const body = {
-    model: MODEL,
-    voice: cfg.voice,
-    input: preprocessEsperantoForTTS(text),
-    response_format: "mp3",
-    speed: cfg.speed,
-  };
-  if (MODEL === "gpt-4o-mini-tts") {
-    body.instructions = `${PRONUNCIATION_RULES}\n\nCharacter voice: ${cfg.instructions}`;
-  }
-
-  const res = await fetch(API_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+  const data = await gemini(apiKey, cfg.model, {
+    contents: [{ parts: [{ text: `Say ${cfg.style}, in Esperanto: ${text}` }] }],
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice } } },
+    },
   });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`OpenAI TTS ${res.status}: ${errText.slice(0, 300)}`);
+  const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
+  if (!part) throw new Error("Gemini nie zwrócił dźwięku");
+  const raw = Buffer.from(part.data, "base64");
+  return toMp3(raw, raw.subarray(0, 4).toString() === "RIFF");
+}
+
+// Kontrola jakości: osobny model słucha nagrania NIE znając oczekiwanego
+// tekstu i zapisuje, co usłyszał. Różnica = zły odczyt albo zła wymowa.
+async function hear(apiKey, mp3) {
+  const data = await gemini(apiKey, JUDGE, {
+    contents: [{ parts: [
+      { inlineData: { mimeType: "audio/mp3", data: mp3.toString("base64") } },
+      { text: "The recording is in Esperanto. Transcribe exactly the sounds you hear in phonetic Esperanto spelling, even if it gives a non-word. Output only the transcription." },
+    ] }],
+  });
+  return data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim() ?? "";
+}
+
+const letters = (t) => t.toLowerCase().normalize("NFC").replace(/[^\p{L}]/gu, "");
+
+function distance(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
   }
-  return Buffer.from(await res.arrayBuffer());
+  return row[b.length];
+}
+
+// Do MAX_TAKES ujęć; wygrywa pierwsze czyste albo najbliższe tekstowi.
+async function bestTake(apiKey, text, role) {
+  let best = null;
+  for (let i = 0; i < MAX_TAKES; i++) {
+    const mp3 = await generateOne(apiKey, text, role);
+    const heard = await hear(apiKey, mp3);
+    const miss = distance(letters(text), letters(heard));
+    if (!best || miss < best.miss) best = { mp3, heard, miss };
+    if (miss <= letters(text).length * 0.08) break; // jedna litera w długim zdaniu to zwykle błąd słuchacza, nie lektora
+  }
+  return best;
 }
 
 async function main() {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GOOGLE_TTS_API_KEY;
   const dryRun = process.argv.includes("--dry-run");
+  const all = process.argv.includes("--all");
   const regenIdx = process.argv.indexOf("--regen");
   const regenRe = regenIdx > -1 && process.argv[regenIdx + 1]
     ? new RegExp(process.argv[regenIdx + 1], "i")
     : null;
   if (!apiKey && !dryRun) {
     console.error(
-      "Brak OPENAI_API_KEY. Ustaw zmienną środowiskową albo uruchom z --dry-run,\n" +
+      "Brak GOOGLE_TTS_API_KEY. Ustaw zmienną środowiskową albo uruchom z --dry-run,\n" +
         "żeby zobaczyć listę fraz bez wywoływania API.",
     );
     process.exit(1);
   }
 
   const phrases = collectPhrases();
-  console.log(`Znaleziono ${phrases.length} unikalnych kwestii do nagrania (model: ${MODEL}).\n`);
+  console.log(`Znaleziono ${phrases.length} unikalnych kwestii do nagrania (modele: ${FLASH_38}, ${FLASH_31}).\n`);
 
   await mkdir(AUDIO_DIR, { recursive: true });
   const manifest = await loadExistingManifest();
 
-  // Cichy plik do odblokowania odtwarzania <audio> na telefonach —
-  // patrz initAudio() w js/audio.js. Nie trafia do AUDIO_MANIFEST
-  // (ścieżka jest tam wpisana na sztywno), tylko na dysk.
-  const unlockPath = path.join(AUDIO_DIR, "_unlock.mp3");
-  if (!dryRun && !(await fileExists(unlockPath))) {
-    console.log("Generuję assets/audio/_unlock.mp3 (odblokowanie <audio> na telefonach)...");
-    const silent = await generateOne(apiKey, ".", "narrator");
-    await writeFile(unlockPath, silent);
-  }
-
   let generated = 0;
   let skipped = 0;
   let failed = 0;
+  const doubtful = [];
 
-  for (const { text, role, profile } of phrases) {
-    const key = profileKey(text, profile);
-    const fileName = hashFileName(role, text);
-    const filePath = path.join(AUDIO_DIR, fileName);
-    const relPath = `assets/audio/${fileName}`;
-
-    const forceRegen = regenRe?.test(text) ?? false;
-    if (!forceRegen && manifest[key] && (await fileExists(path.join(ROOT, manifest[key])))) {
-      skipped++;
-      continue;
-    }
-
-    if (dryRun) {
-      console.log(`[dry-run] ${role.padEnd(8)} ${JSON.stringify(text)}`);
-      generated++;
-      continue;
-    }
-
-    try {
-      console.log(`Generuję (${role}): ${text}`);
-      const mp3 = await generateOne(apiKey, text, role);
-      await writeFile(filePath, mp3);
-      manifest[key] = relPath;
-      generated++;
-    } catch (err) {
-      console.error(`  ❌ ${err.message}`);
-      failed++;
-    }
-  }
-
-  if (!dryRun) {
-    const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)));
-    const contents =
+  const save = async () => {
+    const live = new Set(phrases.map((p) => profileKey(p.text, p.profile)));
+    const sorted = Object.fromEntries(
+      Object.entries(manifest).filter(([k]) => live.has(k)).sort(([a], [b]) => a.localeCompare(b)),
+    );
+    await writeFile(
+      MANIFEST_PATH,
       `// WYGENEROWANE przez tools/generate-tts.mjs — nie edytuj ręcznie.\n` +
-      `//\n` +
-      `// Klucz: "<rate>|<pitch>|<tekst>" — dokładnie tak, jak js/audio.js buduje go\n` +
-      `// w runtime z argumentów speak(text, profile). Wartość: ścieżka do pliku mp3\n` +
-      `// (względem katalogu głównego gry).\n` +
-      `export const AUDIO_MANIFEST = ${JSON.stringify(sorted, null, 2)};\n`;
-    await writeFile(MANIFEST_PATH, contents);
-    console.log(`\nZapisano ${MANIFEST_PATH}`);
+        `//\n` +
+        `// Klucz: "<rate>|<pitch>|<tekst>" — dokładnie tak, jak js/audio.js buduje go\n` +
+        `// w runtime z argumentów speak(text, profile). Wartość: ścieżka do pliku mp3\n` +
+        `// (względem katalogu głównego gry).\n` +
+        `export const AUDIO_MANIFEST = ${JSON.stringify(sorted, null, 2)};\n`,
+    );
+  };
+
+  const queue = [];
+  for (const p of phrases) {
+    const key = profileKey(p.text, p.profile);
+    const old = manifest[key];
+    const wanted = all || regenRe?.test(p.text);
+    if (!wanted && old && path.basename(old).startsWith(PREFIX) && (await fileExists(path.join(ROOT, old)))) skipped++;
+    else queue.push({ ...p, key, old });
   }
+
+  const spent = new Set(); // modele, którym skończył się dzienny limit
+  let postponed = 0;
+  const worker = async () => {
+    for (let job; (job = queue.shift()); ) {
+      const { text, role, key, old } = job;
+      if (spent.has(ROLES[role]?.model) || spent.has(JUDGE)) { postponed++; continue; }
+      if (dryRun) {
+        console.log(`[dry-run] ${role.padEnd(8)} ${JSON.stringify(text)}`);
+        generated++;
+        continue;
+      }
+      try {
+        const { mp3, heard, miss } = await bestTake(apiKey, text, role);
+        const relPath = `assets/audio/${hashFileName(role, mp3)}`;
+        await writeFile(path.join(ROOT, relPath), mp3);
+        manifest[key] = relPath;
+        generated++;
+        console.log(`${miss ? "?" : "✓"} ${role}: ${text}${miss ? `   ← słychać: ${heard}` : ""}`);
+        if (miss) doubtful.push(`${role}: ${text} ← ${heard}`);
+        await save();
+        if (old && old !== relPath) await rm(path.join(ROOT, old), { force: true });
+      } catch (err) {
+        if (err.daily) { spent.add(err.daily); postponed++; continue; }
+        console.error(`  ❌ ${text}: ${err.message}`);
+        failed++;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  if (!dryRun) await save();
+  if (postponed) console.log(`\nDzienny limit wyczerpany (${[...spent].join(", ")}): ${postponed} kwestii czeka na kolejne uruchomienie.`);
+  if (doubtful.length) console.log(`\nDo odsłuchu przez człowieka (${doubtful.length}):\n${doubtful.join("\n")}`);
 
   console.log(`\nGotowe: ${generated} wygenerowane${dryRun ? "/zaplanowane" : ""}, ${skipped} pominięte (już istnieją), ${failed} błędów.`);
   if (failed) process.exitCode = 1;

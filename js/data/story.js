@@ -2,8 +2,8 @@
 // i wybiera swoją postać. Krótkie, melodyjne zdania; obraz niesie sens,
 // mowa niesie język.
 //
-// Pole `scene` to identyfikator ilustracji z js/art.js (sceneArt) —
-// pełnoprawne malowane sceny zamiast dawnych emoji.
+// Pole `scene` to identyfikator ilustracji z js/art.js (sceneArt);
+// "island" to prawdziwa mapa gry, malowana przez js/mapArt.js.
 
 export const STORY = [
   { scene: "balloon", text: "Saluton, amiko!" },

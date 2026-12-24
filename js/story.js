@@ -4,7 +4,9 @@
 // stuknięciu. Uruchamiane przy pierwszym wejściu; można powtórzyć z mapy (📜).
 
 import { speak, playTap, playSuccess, NARRATOR, REWARD_VOICE } from "./audio.js";
-import { sceneArt, avatarArt, AVATAR_TYPES, AVATAR_COLORS } from "./art.js";
+import { sceneArt, avatarArt, avatarFigure, AVATAR_TYPES, AVATAR_COLORS } from "./art.js";
+import { paintMap } from "./mapArt.js";
+import { mountScene } from "./scenes.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -28,16 +30,34 @@ export function runIntro(game, story, strings, onDone) {
   const grid = el("avatar-grid");
   const colors = el("color-grid");
 
+  // Lot balonem oglądamy na tle zachodu słońca, resztę — w ogrodzie Esperantio.
+  function draw(scene, avatar) {
+    const box = el("story-scene");
+    box.className = `story-scene talker scene-${scene}`;
+    mountScene(el("story-bg"), null, scene.startsWith("balloon") || scene === "flight" ? "komenco" : "gardeno");
+    if (scene === "island") { // prawdziwa mapa gry w okrągłym kadrze
+      const c = document.createElement("canvas");
+      box.replaceChildren(c);
+      const w = c.clientWidth || 300;
+      paintMap(c, w, w, { x: w * 0.21, y: w * 0.02, w: w * 0.58 }, "");
+    } else box.innerHTML = sceneArt(scene, avatar);
+  }
+
+  const drawAvatar = () => {
+    el("story-scene").className = "story-scene scene-avatar";
+    el("story-scene").innerHTML = avatarFigure(chosen);
+  };
+
   function showSlide() {
     const slide = story[idx];
-    el("story-scene").innerHTML = sceneArt(slide.scene);
+    draw(slide.scene);
     el("story-text").textContent = slide.text;
     speak(slide.text, slide.voice ?? NARRATOR);
   }
 
   function showTypePick() {
     nextBtn.classList.add("hidden");
-    el("story-scene").innerHTML = sceneArt("sparkle");
+    draw("sparkle");
     el("story-text").textContent = strings.avatarPrompt;
     speak(strings.avatarPrompt);
     grid.innerHTML = "";
@@ -63,7 +83,7 @@ export function runIntro(game, story, strings, onDone) {
 
   function showColorPick() {
     grid.classList.add("hidden");
-    el("story-scene").innerHTML = avatarArt(chosen);
+    drawAvatar();
     el("story-text").textContent = strings.colorPrompt;
     speak(strings.colorPrompt);
     colors.innerHTML = "";
@@ -78,7 +98,7 @@ export function runIntro(game, story, strings, onDone) {
         playTap();
         speak(strings.avatarColorNames[color.id] ?? color.id, REWARD_VOICE);
         chosen = { ...chosen, color: color.hex };
-        el("story-scene").innerHTML = avatarArt(chosen);
+        drawAvatar();
         for (const d of colors.children) d.classList.remove("active");
         dot.classList.add("active");
       });
@@ -93,7 +113,7 @@ export function runIntro(game, story, strings, onDone) {
     colors.classList.add("hidden");
     okBtn.classList.add("hidden");
     // Nagroda za wybór: własna postać leci balonem na wyspę.
-    el("story-scene").innerHTML = sceneArt("flight", chosen);
+    draw("flight", chosen);
     el("story-text").textContent = strings.avatarChosen;
     await speak(strings.avatarChosen);
     cleanup();

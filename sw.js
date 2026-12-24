@@ -5,7 +5,7 @@
 // spadamy na to, co jest w cache. Bez tego stara wersja gry potrafiła
 // zostać w PWA nawet po wdrożeniu poprawki, dopóki ktoś nie zamknął
 // i nie otworzył aplikacji kilka razy (mylące przy debugowaniu na żywo).
-const CACHE = "esperanta-aventuro-v31";
+const CACHE = "esperanta-aventuro-v32";
 const ASSETS = [
   ".",
   "index.html",
@@ -16,6 +16,15 @@ const ASSETS = [
   "js/map.js",
   "js/story.js",
   "js/art.js",
+  "js/characters.js",
+  "js/paint.js",
+  "js/scenes.js",
+  "js/mapArt.js",
+  "js/catch.js",
+  "js/echo.js",
+  "js/wardrobe.js",
+  "js/garden.js",
+  "js/album.js",
   "js/objArt.js",
   "js/audio.js",
   "js/data/content.js",
@@ -28,6 +37,8 @@ const ASSETS = [
   "js/data/story.en.js",
   "js/data/audioManifest.js",
   "assets/icon.svg",
+  "assets/fonts/baloo-2-latin-wght-normal.woff2",
+  "assets/fonts/baloo-2-latin-ext-wght-normal.woff2",
   "assets/audio/_unlock.mp3",
 ];
 
@@ -51,6 +62,14 @@ self.addEventListener("activate", (e) => {
 // grubo ponad sto, co rozdęłoby pierwsze pobranie. Trafiają do cache leniwie,
 // przy pierwszym realnym odtworzeniu, przez gałąź "else" niżej (ta sama
 // strategia co dla innych zasobów niekodowych, np. ikony).
+// Klon musi powstać OD RAZU — po oddaniu odpowiedzi stronie jej treść jest
+// już zużyta. Fragmentów (206) i błędów nie zapisujemy.
+function keep(request, res) {
+  if (res.status !== 200) return;
+  const copy = res.clone();
+  caches.open(CACHE).then((c) => c.put(request, copy));
+}
+
 self.addEventListener("fetch", (e) => {
   const isCode = e.request.mode === "navigate" || CODE_PATTERN.test(new URL(e.request.url).pathname);
 
@@ -58,7 +77,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(e.request)
         .then((res) => {
-          caches.open(CACHE).then((c) => c.put(e.request, res.clone()));
+          keep(e.request, res);
           return res;
         })
         .catch(() => caches.match(e.request))
@@ -69,7 +88,7 @@ self.addEventListener("fetch", (e) => {
         (cached) =>
           cached ||
           fetch(e.request).then((res) => {
-            caches.open(CACHE).then((c) => c.put(e.request, res.clone()));
+            keep(e.request, res);
             return res;
           })
       )

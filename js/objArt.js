@@ -6,14 +6,14 @@
 // ktoś domaluje jej ikony.
 //
 // Konwencje stylu (te same co portrety w art.js):
-//   filtr o-wob  — akwarelowe, rozedrgane krawędzie dużych plam
+//   filtr o-lit  — miękkie światło 3D i jasna krawędź, takie samo dla każdej ikony
 //   highlight    — biała półprzezroczysta plamka światła
 //   detale       — ostra kreska bez filtra na wierzchu
 
 import { npcArt, starIcon, sparkIcon } from "./art.js";
 
 const I = (inner) => `<svg viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;
-const W = (inner) => `<g filter="url(#o-wob)">${inner}</g>`;
+const W = (inner) => `<g filter="url(#o-lit)">${inner}</g>`;
 
 // Nieregularna "plama farby" — wspólny kształt kolorowych kropek
 // (nauka kolorów: ruĝa/flava/verda).
@@ -122,29 +122,19 @@ const OBJ = {
     <path d="M50,23 Q49,16 54,12" fill="none" stroke="#58a86a" stroke-width="3.5" stroke-linecap="round"/>
     <circle cx="46" cy="30" r="3" fill="#fff" opacity="0.4"/>`)),
   "🐘": I(W(`
-    <circle cx="34" cy="42" r="20" fill="#9aa3b5" stroke="#7d8598" stroke-width="2.5"/>
-    <circle cx="66" cy="42" r="20" fill="#9aa3b5" stroke="#7d8598" stroke-width="2.5"/>
-    <circle cx="34" cy="42" r="11" fill="#c3c9d6"/>
-    <circle cx="66" cy="42" r="11" fill="#c3c9d6"/>
-    <circle cx="50" cy="48" r="24" fill="#aab2c2" stroke="#7d8598" stroke-width="2.5"/>
-    <path d="M50,58 Q48,74 38,82 Q46,88 54,82 Q56,70 56,58 Z" fill="#aab2c2" stroke="#7d8598" stroke-width="2.5"/>
-    <ellipse cx="40" cy="44" rx="4" ry="5" fill="#2f2f3a"/>
-    <ellipse cx="60" cy="44" rx="4" ry="5" fill="#2f2f3a"/>
-    <circle cx="41.5" cy="42" r="1.4" fill="#fff"/>
-    <circle cx="61.5" cy="42" r="1.4" fill="#fff"/>`)),
+    <path d="M22,56 Q18,94 26,94 H40 V82 H62 V94 H76 Q84,94 80,56 Z" fill="#8296c8"/><path d="M27,94 v-4 M34,94 v-4 M67,94 v-4 M74,94 v-4" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M28,20 C4,10 -2,40 8,54 C18,64 32,58 34,46 Z M72,20 C96,10 102,40 92,54 C82,64 68,58 66,46 Z" fill="#8296c8"/><path d="M26,27 C10,22 8,40 14,49 C22,55 30,50 31,43 Z M74,27 C90,22 92,40 86,49 C78,55 70,50 69,43 Z" fill="#ffb3c2"/>
+    <path d="M50,8 C74,8 78,28 74,44 C70,56 60,56 58,62 C57,74 60,80 68,78 C72,76 76,80 73,84 C62,92 46,86 45,68 C45,58 32,58 26,44 C22,28 26,8 50,8 Z" fill="#9aaede"/>`)+`
+    <path d="M47,62 q5,2 10,0 M47,69 q5,2 10,0" stroke="#6478ac" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="33" cy="44" rx="5" ry="3.4" fill="#ff8fa8" opacity=".7"/><ellipse cx="67" cy="44" rx="5" ry="3.4" fill="#ff8fa8" opacity=".7"/>
+    <g fill="#2b1a2c"><ellipse cx="40" cy="34" rx="5" ry="6.0"/><ellipse cx="60" cy="34" rx="5" ry="6.0"/></g><g fill="#fff"><circle cx="41.6" cy="31.8" r="1.8"/><circle cx="61.6" cy="31.8" r="1.8"/></g>`),
   "🐭": I(W(`
-    <circle cx="30" cy="30" r="15" fill="#b5bcc9" stroke="#8b93a5" stroke-width="2.5"/>
-    <circle cx="70" cy="30" r="15" fill="#b5bcc9" stroke="#8b93a5" stroke-width="2.5"/>
-    <circle cx="30" cy="31" r="8" fill="#f2c4cf"/>
-    <circle cx="70" cy="31" r="8" fill="#f2c4cf"/>
-    <circle cx="50" cy="56" r="26" fill="#c3c9d6" stroke="#8b93a5" stroke-width="2.5"/>
-    <ellipse cx="50" cy="70" rx="6" ry="4.5" fill="#e0648a"/>
-    <circle cx="41" cy="52" r="4" fill="#2f2f3a"/>
-    <circle cx="59" cy="52" r="4" fill="#2f2f3a"/>
-    <g stroke="#8b93a5" stroke-width="1.8" opacity="0.8">
-      <line x1="42" y1="68" x2="24" y2="64"/><line x1="42" y1="72" x2="26" y2="74"/>
-      <line x1="58" y1="68" x2="76" y2="64"/><line x1="58" y1="72" x2="74" y2="74"/>
-    </g>`)),
+    <path d="M70,86 Q96,92 92,68" fill="none" stroke="#f0a0b0" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M34,64 Q26,94 40,94 L62,94 Q76,94 68,64 Z" fill="#9a94b8"/><ellipse cx="51" cy="81" rx="10" ry="12" fill="#ece6f4"/>
+    <ellipse cx="40" cy="94" rx="9" ry="4" fill="#f0a0b0"/><ellipse cx="62" cy="94" rx="9" ry="4" fill="#f0a0b0"/>
+    <circle cx="26" cy="28" r="19" fill="#9a94b8"/><circle cx="76" cy="28" r="19" fill="#9a94b8"/><circle cx="26" cy="29" r="12" fill="#ffb3c2"/><circle cx="76" cy="29" r="12" fill="#ffb3c2"/>
+    <path d="M51,24 C74,24 80,44 72,56 C66,66 58,70 51,70 C44,70 36,66 30,56 C22,44 28,24 51,24 Z" fill="#aba5c8"/>`)+`
+    <g fill="#2b1a2c"><ellipse cx="41" cy="46" rx="5" ry="6.0"/><ellipse cx="61" cy="46" rx="5" ry="6.0"/></g><g fill="#fff"><circle cx="42.6" cy="43.8" r="1.8"/><circle cx="62.6" cy="43.8" r="1.8"/></g>
+    <ellipse cx="51" cy="60" rx="5" ry="4" fill="#ff6f8f"/><path d="M36,58 L20,55 M36,62 L21,65 M66,58 L82,55 M66,62 L81,65" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>`),
   "🤲": I(W(`
     <rect x="36" y="16" width="28" height="24" rx="4" fill="#e04b3b" stroke="#b23325" stroke-width="2.5"/>
     <path d="M50,16 L50,40 M36,28 L64,28" stroke="#f2c94c" stroke-width="4.5"/>
@@ -164,22 +154,15 @@ const OBJ = {
 
   // ---------- Arbaro ----------
   "🐰": I(W(`
-    <path d="M32,44 Q22,14 36,8 Q48,12 46,42 Z" fill="#e9e4da" stroke="#bcb2a2" stroke-width="2.5"/>
-    <path d="M36,38 Q30,18 37,13 Q43,18 42,38 Z" fill="#f2c4cf"/>
-    <path d="M68,44 Q78,14 64,8 Q52,12 54,42 Z" fill="#e9e4da" stroke="#bcb2a2" stroke-width="2.5"/>
-    <path d="M64,38 Q70,18 63,13 Q57,18 58,38 Z" fill="#f2c4cf"/>
-    <ellipse cx="50" cy="62" rx="30" ry="28" fill="#f4f0e8" stroke="#bcb2a2" stroke-width="2.5"/>
-    <path d="M45,68 L55,68 L50,74 Z" fill="#e0648a"/>
-    <circle cx="39" cy="58" r="4.5" fill="#3a3a3a"/>
-    <circle cx="61" cy="58" r="4.5" fill="#3a3a3a"/>
-    <circle cx="40.5" cy="56.5" r="1.5" fill="#fff"/>
-    <circle cx="62.5" cy="56.5" r="1.5" fill="#fff"/>
-    <g stroke="#bcb2a2" stroke-width="1.8" opacity="0.9">
-      <line x1="42" y1="70" x2="26" y2="67"/><line x1="42" y1="74" x2="28" y2="77"/>
-      <line x1="58" y1="70" x2="74" y2="67"/><line x1="58" y1="74" x2="72" y2="77"/>
-    </g>
-    <ellipse cx="30" cy="66" rx="6" ry="4" fill="#e79a91" opacity="0.6"/>
-    <ellipse cx="70" cy="66" rx="6" ry="4" fill="#e79a91" opacity="0.6"/>`)),
+    <circle cx="78" cy="76" r="9" fill="#fff"/>
+    <path d="M34,64 Q28,92 38,94 L64,94 Q76,92 70,64 Z" fill="#f4ecf2"/><ellipse cx="51" cy="80" rx="11" ry="12" fill="#fff"/>
+    <ellipse cx="38" cy="93" rx="11" ry="5" fill="#fff"/><ellipse cx="65" cy="93" rx="11" ry="5" fill="#fff"/>
+    <path d="M38,34 C26,16 30,2 36,3 C44,6 47,20 47,32 Z M62,34 C74,16 72,2 66,3 C57,6 54,20 54,32 Z" fill="#f4ecf2"/>
+    <path d="M39,28 C33,16 34,9 37,9 C41,13 43,22 43,29 Z M61,28 C68,16 68,9 65,9 C60,13 58,22 58,29 Z" fill="#ff9fb8"/>
+    <ellipse cx="51" cy="48" rx="26" ry="22" fill="#fbf5f9"/>`)+`
+    <ellipse cx="34" cy="55" rx="5" ry="3.4" fill="#ff8fa8" opacity=".7"/><ellipse cx="68" cy="55" rx="5" ry="3.4" fill="#ff8fa8" opacity=".7"/>
+    <g fill="#2b1a2c"><ellipse cx="41" cy="46" rx="5" ry="6.0"/><ellipse cx="61" cy="46" rx="5" ry="6.0"/></g><g fill="#fff"><circle cx="42.6" cy="43.8" r="1.8"/><circle cx="62.6" cy="43.8" r="1.8"/></g>
+    <path d="M48,54 H54 L51,57.6 Z" fill="#ff6f8f"/><path d="M45,59 Q48,63 51,59 Q54,63 57,59" fill="none" stroke="#6a4a5a" stroke-width="1.8" stroke-linecap="round"/>`),
   "🐦": I(W(`
     <ellipse cx="46" cy="56" rx="28" ry="23" fill="#4fa7d8" stroke="#2f7fae" stroke-width="2.5"/>
     <circle cx="68" cy="38" r="16" fill="#6cbbe4" stroke="#2f7fae" stroke-width="2.5"/>
@@ -190,18 +173,14 @@ const OBJ = {
     <circle cx="72.5" cy="33.5" r="1.3" fill="#fff"/>
     <path d="M40,79 L38,90 M52,78 L52,90" stroke="#b57a18" stroke-width="3" stroke-linecap="round"/>`)),
   "🐸": I(W(`
-    <circle cx="30" cy="26" r="14" fill="#58a86a" stroke="#3f8a52" stroke-width="2.5"/>
-    <circle cx="70" cy="26" r="14" fill="#58a86a" stroke="#3f8a52" stroke-width="2.5"/>
-    <circle cx="30" cy="26" r="8" fill="#fff"/>
-    <circle cx="70" cy="26" r="8" fill="#fff"/>
-    <circle cx="30" cy="28" r="4.4" fill="#2f2620"/>
-    <circle cx="70" cy="28" r="4.4" fill="#2f2620"/>
-    <ellipse cx="50" cy="58" rx="34" ry="28" fill="#6cb87b" stroke="#3f8a52" stroke-width="2.5"/>
-    <path d="M30,62 Q50,76 70,62" fill="none" stroke="#2f5c38" stroke-width="3.5" stroke-linecap="round"/>
-    <circle cx="44" cy="48" r="2" fill="#2f5c38"/>
-    <circle cx="56" cy="48" r="2" fill="#2f5c38"/>
-    <ellipse cx="26" cy="66" rx="6" ry="4" fill="#e79a91" opacity="0.55"/>
-    <ellipse cx="74" cy="66" rx="6" ry="4" fill="#e79a91" opacity="0.55"/>`)),
+    <path d="M20,90 C6,84 12,64 30,66 M80,90 C94,84 88,64 70,66" fill="none" stroke="#3f9a4c" stroke-width="12" stroke-linecap="round"/>
+    <path d="M28,60 C22,88 34,94 50,94 C66,94 78,88 72,60 Z" fill="#62bf4f"/><ellipse cx="50" cy="78" rx="15" ry="14" fill="#e6f5a8"/>
+    <path d="M12,94 q8,-7 16,0 M72,94 q8,-7 16,0 M36,95 q5,-6 10,0 M54,95 q5,-6 10,0" stroke="#3f9a4c" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <circle cx="32" cy="24" r="14" fill="#62bf4f"/><circle cx="68" cy="24" r="14" fill="#62bf4f"/><ellipse cx="50" cy="44" rx="34" ry="24" fill="#6fcc58"/>
+    <circle cx="32" cy="23" r="9.5" fill="#fff"/><circle cx="68" cy="23" r="9.5" fill="#fff"/>`)+`
+    <g fill="#2b1a2c"><ellipse cx="33" cy="24" rx="5.4" ry="6.5"/><ellipse cx="67" cy="24" rx="5.4" ry="6.5"/></g><g fill="#fff"><circle cx="34.6" cy="21.8" r="1.9"/><circle cx="68.6" cy="21.8" r="1.9"/></g>
+    <ellipse cx="25" cy="50" rx="6" ry="4" fill="#ff8f7a" opacity=".6"/><ellipse cx="75" cy="50" rx="6" ry="4" fill="#ff8f7a" opacity=".6"/>
+    <path d="M32,49 Q50,64 68,49" fill="none" stroke="#24683a" stroke-width="3" stroke-linecap="round"/><path d="M46,38 v2 M54,38 v2" stroke="#24683a" stroke-width="2.4" stroke-linecap="round"/>`),
   "🐿️": I(W(`
     <path d="M52,86 Q88,88 92,52 Q95,18 62,14 Q80,26 78,48 Q75,74 46,78 Z"
           fill="#c46f35" stroke="#9a4f22" stroke-width="2.5"/>
@@ -283,10 +262,10 @@ const OBJ = {
     </g>
     <circle cx="50" cy="50" r="26" fill="url(#g-gold)" stroke="#b57a18" stroke-width="3"/>
     <circle cx="42" cy="42" r="7" fill="#fff" opacity="0.35"/>`)),
-  "⭐": I(`<g filter="url(#o-wob)" transform="translate(50,54) scale(4.4)">
-    <path d="M0,-10 L2.5,-3.4 L9.5,-3.1 L4,1.3 L5.9,8.1 L0,4.2 L-5.9,8.1 L-4,1.3 L-9.5,-3.1 L-2.5,-3.4 Z"
-          fill="url(#g-gold)" stroke="#b57a18" stroke-width="0.8" stroke-linejoin="round"/>
-    </g>`),
+  "⭐": I(W(`
+    <path d="M50,8 Q54,8 57,15 L65,33 L84,36 Q95,38 87,47 L74,60 L77,80 Q78,91 68,86 L50,77 L32,86 Q22,91 23,80 L26,60 L13,47 Q5,38 16,36 L35,33 L43,15 Q46,8 50,8 Z" fill="#ffd23a"/>
+    <path d="M50,18 L58,38 L79,41 L64,55 L67,76 L50,66 Z" fill="#ffb52e" opacity=".45"/>
+    <ellipse cx="37" cy="40" rx="9" ry="5" fill="#fff" opacity=".7" transform="rotate(-35 37 40)"/>`)),
   "☁️": I(W(`
     <ellipse cx="40" cy="56" rx="26" ry="18" fill="#fdfdfd" stroke="#c4d2dc" stroke-width="2.5"/>
     <ellipse cx="62" cy="48" rx="20" ry="15" fill="#fdfdfd" stroke="#c4d2dc" stroke-width="2.5"/>
@@ -592,8 +571,13 @@ const OBJ = {
     <path d="M64,56 L78,56 L64,70 L78,70" fill="none" stroke="url(#g-gold)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`)),
 };
 
-// Sowa jako obiekt = portret Strigo z art.js (to ta sama postać).
+// Mieszkańcy wyspy jako obiekty = ich własne portrety.
 OBJ["🦉"] = npcArt("strigo");
+OBJ["🦜"] = npcArt("papago");
+OBJ["🦊"] = npcArt("vulpo");
+OBJ["🐻"] = npcArt("urso");
+OBJ["🦀"] = npcArt("kankro");
+OBJ["🐉"] = npcArt("drako");
 // Iskierki w scenkach — ta sama gwiazdka co w statusach mapy.
 OBJ["✨"] = `<svg viewBox="-11 -11 22 22" aria-hidden="true">
   <path d="M0,-10 L2.6,-2.6 L10,0 L2.6,2.6 L0,10 L-2.6,2.6 L-10,0 L-2.6,-2.6 Z"

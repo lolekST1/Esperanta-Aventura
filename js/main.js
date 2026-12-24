@@ -11,10 +11,16 @@ import {
 } from "./audio.js";
 import { Game } from "./game.js";
 import { renderMap } from "./map.js";
+import { openWardrobe } from "./wardrobe.js";
+import { openGarden } from "./garden.js";
+import { renderAlbum } from "./album.js";
+import { initEcho } from "./echo.js";
+import { mountScene } from "./scenes.js";
+import { CHARACTER_DEFS } from "./characters.js";
 import { runIntro } from "./story.js";
 import { loadContent, getLang, setLang } from "./data/content.js";
 import { UI_STRINGS, CONTENT_STRINGS, LANGS } from "./data/i18n.js";
-import { npcArt, avatarArt, starIcon, uiIcon } from "./art.js";
+import { npcArt, npcFull, avatarFigure, starIcon, uiIcon } from "./art.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -28,29 +34,41 @@ setContentLang(lang);
 // type="module"> strony i nic nie czeka na main.js poza przeglądarką.
 const { ZONES, ZONE_ORDER, STORY } = await loadContent(lang);
 
-// Statyczne ozdobniki interfejsu w stylu gry (zamiast emoji).
-el("start-npc").innerHTML = npcArt("vulpo");
-el("star-icon").innerHTML = starIcon(22);
-el("btn-map").innerHTML = uiIcon("island", 32);
-el("btn-vortaro").innerHTML = uiIcon("book", 30);
-el("btn-story-replay").innerHTML = uiIcon("scroll", 30);
-el("btn-voice").innerHTML = uiIcon("gear", 30);
+// Statyczne ozdobniki interfejsu.
+el("character-defs").innerHTML = `<defs>${CHARACTER_DEFS}</defs>`;
+el("start-npc").innerHTML = npcFull("vulpo");
+el("star-icon").innerHTML = starIcon(24);
+el("btn-map").innerHTML = uiIcon("island", 34);
+el("btn-story-replay").innerHTML = uiIcon("scroll", 28);
+el("btn-voice").innerHTML = uiIcon("gear", 28);
 el("btn-speak").innerHTML = uiIcon("speaker", 28);
+el("btn-story-next").innerHTML = uiIcon("next", 34);
+el("btn-avatar-ok").innerHTML = uiIcon("check", 34);
+el("btn-close-vortaro").innerHTML = uiIcon("close", 26);
+el("btn-close-echo").innerHTML = uiIcon("close", 26);
+el("btn-echo-say").innerHTML = uiIcon("speaker", 32);
+el("btn-echo-next").innerHTML = uiIcon("next", 30);
+el("btn-echo-mic").innerHTML = uiIcon("mic", 46);
 el("ghost-hand").innerHTML = uiIcon("hand", 56);
 el("btn-start").innerHTML = `${uiIcon("play", 26)} ${strings.play}`;
 el("btn-map-win").innerHTML = `${uiIcon("island", 26)} ${strings.map}`;
 el("btn-replay").innerHTML = `${uiIcon("replay", 24)} ${strings.replay}`;
 el("btn-island-continue").innerHTML = `${uiIcon("island", 26)} ${strings.islandContinue}`;
-el("vortaro-title").innerHTML = `${uiIcon("book", 26)} ${strings.vortaroTitle}`;
+el("vortaro-title").innerHTML = `${uiIcon("book", 30)} ${strings.vortaroTitle}`;
+el("btn-wardrobe").innerHTML = `${uiIcon("hanger", 40)}<span>${strings.wardrobe}</span>`;
+el("btn-vortaro").innerHTML = `${uiIcon("book", 40)}<span>${strings.vortaroTitle}</span>`;
+el("btn-echo").innerHTML = `<i>${npcArt("papago")}</i><span>Papago</span>`;
 el("voice-title").innerHTML = `${uiIcon("gear", 24)} ${ui.voiceTitle}`;
 el("voice-hint-1").textContent = ui.voiceHint;
 el("voice-hint-2").textContent = ui.trickyHint;
 el("btn-toggle-diagnostics").textContent = ui.diagToggle;
 el("btn-close-voice").textContent = ui.voiceClose;
-el("btn-close-vortaro").textContent = strings.vortaroClose;
 el("island-win-title").textContent = strings.islandWinTitle;
 el("island-win-text").innerHTML = strings.islandWinText;
-const SCREENS = ["start-screen", "story-screen", "map-screen", "game-screen", "win-screen", "island-win-screen"];
+const SCREENS = [
+  "start-screen", "story-screen", "map-screen", "game-screen",
+  "win-screen", "island-win-screen", "wardrobe-screen", "garden-screen",
+];
 
 renderLangSwitch();
 
@@ -73,20 +91,47 @@ function renderLangSwitch() {
   }
 }
 
+let screen = "start-screen";
+let resume = null; // przerysowanie bieżącego ekranu po zmianie rozmiaru okna
+
 function showScreen(name) {
+  screen = name;
+  resume = null;
   for (const s of SCREENS) el(s).classList.toggle("hidden", s !== name);
   const bareScreen = name === "start-screen" || name === "story-screen";
   el("topbar").classList.toggle("hidden", bareScreen);
   el("btn-map").classList.toggle("hidden", name === "map-screen");
+  el("topbar").classList.toggle("on-map", name === "map-screen");
 }
+
+function paintStart() {
+  mountScene(el("start-bg"), el("start-front"), "komenco");
+}
+paintStart();
+document.fonts?.load("700 20px 'Baloo 2'");
 
 function allZonesDone(save) {
   return ZONE_ORDER.every((id) => save.zones[id]?.done);
 }
 
 function showRealMap(arrival = false) {
-  renderMap(game, ZONES, ZONE_ORDER, strings.lockedZone, enterZone, arrival);
-  showScreen("map-screen");
+  showScreen("map-screen"); // najpierw widoczna — mapa maluje się pod rozmiar ekranu
+  const draw = (landing) => renderMap(game, ZONES, ZONE_ORDER, strings, { onSelect: enterZone, onGarden: showGarden, arrival: landing });
+  draw(arrival);
+  resume = () => draw(false);
+}
+
+function showGarden() {
+  showScreen("garden-screen");
+  openGarden(game, strings)();
+  resume = () => openGarden(game, strings);
+}
+
+function showWardrobe() {
+  showScreen("wardrobe-screen");
+  openWardrobe(game, strings);
+  resume = () => openWardrobe(game, strings);
+  speak(strings.wardrobe);
 }
 
 // arrival=true tylko po bajce wprowadzającej: balon z awatarem
@@ -106,11 +151,13 @@ function goToMap(arrival = false) {
 
 function showIslandCelebration() {
   game.markIslandCelebrated();
-  const npcs = el("island-win-npcs");
-  npcs.innerHTML = `<span>${avatarArt(game.save.avatar)}</span>` +
-    ZONE_ORDER.map((id) => `<span>${npcArt(ZONES[id].npc.id)}</span>`).join("");
+  el("island-win-npcs").innerHTML = `<span class="me">${avatarFigure(game.save.avatar)}</span>` +
+    ZONE_ORDER.map((id) => `<span>${npcFull(ZONES[id].npc.id)}</span>`).join("");
   el("island-win-stars").innerHTML = `${starIcon(28)} ${game.save.stars}`;
   showScreen("island-win-screen");
+  resume = () => mountScene(el("island-bg"), null, "komenco");
+  resume();
+  game.dropConfetti();
   speak(strings.islandWinSpoken);
 }
 
@@ -119,9 +166,15 @@ el("btn-island-continue").addEventListener("click", () => {
   showRealMap();
 });
 
+function showGame() {
+  showScreen("game-screen");
+  game.layout();
+  resume = () => game.layout();
+}
+
 function enterZone(zone) {
   game.loadZone(zone);
-  showScreen("game-screen");
+  showGame();
   game.intro();
 }
 
@@ -130,7 +183,20 @@ function startStory() {
   runIntro(game, STORY, strings, () => goToMap(true));
 }
 
-game.onWin = () => showScreen("win-screen");
+game.onWin = () => {
+  showScreen("win-screen");
+  resume = () => mountScene(el("win-bg"), null, game.zone.id);
+  resume();
+};
+
+let resizeTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (screen === "start-screen") paintStart();
+    else resume?.();
+  }, 150);
+});
 
 // Start wymaga gestu użytkownika — to odblokowuje audio na urządzeniach mobilnych.
 el("btn-start").addEventListener("click", () => {
@@ -150,12 +216,12 @@ el("btn-story-replay").addEventListener("click", () => {
 });
 
 el("btn-replay").addEventListener("click", () => {
-  showScreen("game-screen");
+  showGame();
   game.replay();
 });
 
 el("btn-speak").addEventListener("pointerdown", () => {
-  if (game.task && !game.locked) speak(game.task.instruction, game.voice);
+  if (game.line && !game.locked) speak(game.line, game.voice);
 });
 
 function logVoiceEvent(kind, detail) {
@@ -272,16 +338,23 @@ el("btn-close-voice").addEventListener("click", () => {
   el("voice-screen").classList.add("hidden");
 });
 
+const openEcho = initEcho({ strings, ui });
+const echo = (word) => { stopSpeech(); openEcho(game.save.words, word); };
+
+el("btn-echo").addEventListener("click", () => echo(null));
+el("btn-wardrobe").addEventListener("click", showWardrobe);
+
 el("btn-vortaro").addEventListener("click", () => {
+  renderAlbum(game, ZONES, ZONE_ORDER, echo);
   el("vortaro-screen").classList.remove("hidden");
 });
 
 el("btn-close-vortaro").addEventListener("click", () => {
+  stopSpeech();
   el("vortaro-screen").classList.add("hidden");
 });
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-  });
-}
+// Bez czekania na "load": ten moduł najpierw pobiera treści (await), więc
+// zdarzenie potrafi minąć, zanim tu dojdziemy — i gra nigdy nie działałaby
+// offline.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

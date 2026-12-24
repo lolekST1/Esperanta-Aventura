@@ -6,8 +6,10 @@
 // sekwencje async, gdy dziecko wyjdzie do mapy w połowie zadania.
 
 import { speak, playSuccess, playRetry, playTap, wait, NARRATOR, REWARD_VOICE } from "./audio.js";
-import { npcArt, avatarArt, migrateAvatar, starIcon, sparkIcon, uiIcon, zoneBackdrop } from "./art.js";
+import { npcFull, avatarArt, avatarFigure, migrateAvatar, starIcon, sparkIcon } from "./art.js";
 import { objArt, objSceneArt } from "./objArt.js";
+import { mountScene, placeObjects, sceneToPx } from "./scenes.js";
+import { runCatch } from "./catch.js";
 import { UI_STRINGS, CONTENT_STRINGS } from "./data/i18n.js";
 
 // Ikona zamiast emoji tam, gdzie ją mamy; emoji jako bezpieczny fallback
@@ -37,6 +39,11 @@ const MAX_REVIEW_TASKS = 2;
 // zakryją je chmurki.
 const MEMORY_PEEK_MS = 2600;
 
+// Rozmiary w jednostkach sceny (600×900, patrz scenes.js).
+const OBJ_SIZE = 118;
+const NPC_H = 262;
+const NPC_AT = { x: 192, y: 862 };
+
 function loadSave(saveKey) {
   let save;
   try {
@@ -55,6 +62,9 @@ function loadSave(saveKey) {
   save.skillsDone ??= {};
   save.hintsSeen ??= {};
   save.mistakes ??= {};
+  save.spent ??= 0; // gwiazdki wydane w garderobie (save.stars nigdy nie maleje)
+  save.clothes ??= [];
+  save.garden ??= [];
   return save;
 }
 
@@ -88,7 +98,33 @@ export class Game {
     this.onWin = null; // ustawiane przez main.js (nawigacja)
     el("btn-skill").addEventListener("pointerdown", () => this.onSkillTap());
     this.updateHud();
-    this.renderVortaro();
+  }
+
+  get balance() {
+    return this.save.stars - this.save.spent;
+  }
+
+  buy(item) {
+    this.save.spent += item.price;
+    this.save.clothes.push(item.id);
+    this.save.avatar.wear[item.slot] = item.id;
+    this.persist();
+    this.updateHud();
+  }
+
+  toggleWear(item) {
+    const wear = this.save.avatar.wear;
+    if (wear[item.slot] === item.id) delete wear[item.slot];
+    else wear[item.slot] = item.id;
+    this.persist();
+    this.updateHud();
+  }
+
+  // Kwestia w dymku; głośnik powtarza właśnie ją.
+  setLine(text) {
+    this.line = text;
+    el("instruction").textContent = text;
+    el("bubble").classList.toggle("hidden", !text);
   }
 
   persist() {
@@ -136,7 +172,8 @@ export class Game {
   }
 
   setAvatar(avatar) {
-    this.save.avatar = avatar;
+    // Nowa postać zachowuje ubrania z garderoby.
+    this.save.avatar = { ...avatar, wear: this.save.avatar?.wear ?? {} };
     this.persist();
     this.updateHud();
   }
@@ -162,9 +199,37 @@ export class Game {
     this.active = true;
     this.session++;
     this.reviewQueue = this.buildReviewQueue();
-    el("npc").innerHTML = npcArt(zone.npc.id);
-    el("zone-bg").innerHTML = zoneBackdrop(zone.id);
+    el("npc").innerHTML = npcFull(zone.npc.id);
+    el("objects").innerHTML = "";
+    el("catch-tray").classList.add("hidden");
+    this.hideReward();
+    this.setLine("");
     this.renderSkillSpot();
+  }
+
+  // Układa malowaną scenę, NPC i przedmioty pod aktualny rozmiar ekranu —
+  // przy wejściu do strefy i po każdej zmianie rozmiaru okna.
+  layout() {
+    const box = el("objects");
+    const w = box.clientWidth;
+    const h = box.clientHeight;
+    if (!this.zone || !w) return;
+    mountScene(el("zone-bg"), el("zone-front"), this.zone.id);
+    const npc = el("npc");
+    const n = sceneToPx(NPC_AT.x, NPC_AT.y, w, h);
+    npc.style.height = `${NPC_H * n.s}px`;
+    npc.style.width = `${NPC_H * 0.75 * n.s}px`;
+    npc.style.left = `${n.x - NPC_H * 0.375 * n.s}px`;
+    npc.style.top = `${n.y - NPC_H * n.s}px`;
+    for (const btn of box.querySelectorAll(".object-button")) {
+      const [x, y] = btn.spot;
+      const p = sceneToPx(x, y, w, h);
+      const size = OBJ_SIZE * p.s;
+      Object.assign(btn.style, {
+        left: `${p.x - size / 2}px`, top: `${p.y - size / 2}px`,
+        width: `${size}px`, height: `${size}px`, fontSize: `${size}px`,
+      });
+    }
   }
 
   // Wywoływane przy wyjściu do mapy — unieważnia trwające sekwencje.
@@ -189,21 +254,21 @@ export class Game {
     el("objects").innerHTML = "";
 
     if (this.save.storiesSeen[this.zone.id]) {
-      el("instruction").textContent = "";
+      this.setLine("");
       await wait(700); // chwila na animację wejścia NPC
       if (this.stale(s)) return;
       this.showTask();
       return;
     }
 
-    el("instruction").textContent = this.zone.npc.greeting;
+    this.setLine(this.zone.npc.greeting);
     await speak(this.zone.npc.greeting, this.voice);
     if (this.stale(s)) return;
     await wait(500);
     if (this.stale(s)) return;
 
     for (const line of this.zone.story ?? []) {
-      el("instruction").textContent = line;
+      this.setLine(line);
       await speak(line, this.voice);
       if (this.stale(s)) return;
       await wait(600);
@@ -224,34 +289,41 @@ export class Game {
     this.seqIndex = 0;
     const isDrag = task.type === "drag";
     const isMemory = task.type === "memory";
-    el("instruction").textContent = task.instruction;
+    this.setLine(task.instruction);
     // Przy zadaniu "Donu..." NPC świeci się jako cel upuszczenia.
     el("npc").className = "npc" + (isDrag ? " drop-target" : "");
 
     const box = el("objects");
     box.innerHTML = "";
+    const spots = placeObjects(this.zone.id, task.objects);
     for (const obj of shuffle(task.objects)) {
       const btn = document.createElement("button");
-      btn.className = "object-button";
+      btn.spot = spots.get(obj);
+      btn.className = `object-button on-${btn.spot[2]}`;
+      btn.style.setProperty("--ph", `${-(Math.random() * 3).toFixed(2)}s`);
       btn.dataset.id = obj.id;
 
       const emoji = document.createElement("span");
       emoji.className = "obj-emoji" + (obj.anim ? ` anim-${obj.anim}` : "");
       setGlyph(emoji, obj.emoji);
       if (obj.scale) emoji.style.fontSize = `${obj.scale}em`;
-      btn.appendChild(emoji);
+      const body = document.createElement("span"); // kołysanie/unoszenie zależne od miejsca
+      body.className = "obj-body";
+      body.appendChild(emoji);
+      btn.appendChild(body);
 
       if (obj.badge) {
         const badge = document.createElement("span");
         badge.className = "obj-badge";
         setGlyph(badge, obj.badge);
-        btn.appendChild(badge);
+        body.appendChild(badge);
       }
 
       if (isDrag) this.makeDraggable(btn, obj);
       else btn.addEventListener("pointerdown", () => this.onTap(btn, obj));
       box.appendChild(btn);
     }
+    this.layout();
 
     // Kaŝludo: podczas podglądu stukanie jest zablokowane — dziecko ma
     // patrzeć i zapamiętywać; odblokowanie dopiero po zakryciu chmurkami.
@@ -278,6 +350,7 @@ export class Game {
       const lid = document.createElement("span");
       lid.className = "cloud-lid";
       setGlyph(lid, "☁️");
+      btn.classList.add("covered");
       btn.appendChild(lid);
     }
   }
@@ -290,6 +363,7 @@ export class Game {
     const lid = btn.querySelector(".cloud-lid");
     if (!lid) return;
     lid.classList.add("lift");
+    btn.classList.remove("covered");
     setTimeout(() => lid.remove(), 500);
   }
 
@@ -379,13 +453,10 @@ export class Game {
   overNpc(btn) {
     const a = btn.getBoundingClientRect();
     const b = el("npc").getBoundingClientRect();
-    const pad = 12; // margines dobroci dla małych palców
-    return (
-      a.left < b.right + pad &&
-      a.right > b.left - pad &&
-      a.top < b.bottom + pad &&
-      a.bottom > b.top - pad
-    );
+    const x = a.left + a.width / 2;
+    const y = a.top + a.height / 2;
+    const pad = a.width * 0.35; // margines dobroci dla małych palców
+    return x > b.left - pad && x < b.right + pad && y > b.top - pad && y < b.bottom + pad;
   }
 
   snapBack(btn) {
@@ -548,7 +619,7 @@ export class Game {
     this.addStar();
 
     const praise = randomOf(this.zone.successPhrases);
-    el("instruction").textContent = praise;
+    this.setLine(praise);
     await speak(praise, this.voice);
     if (this.stale(s)) return;
 
@@ -579,7 +650,7 @@ export class Game {
     }
 
     const phrase = randomOf(this.zone.retryPhrases);
-    el("instruction").textContent = phrase;
+    this.setLine(phrase);
     playRetry();
     await speak(phrase, this.voice);
     if (this.stale(s)) return;
@@ -589,7 +660,7 @@ export class Game {
     // Łagodna próba ponowna — ta sama instrukcja wraca, zero kary.
     btn.classList.remove("wrong");
     el("npc").className = "npc";
-    el("instruction").textContent = this.task.instruction;
+    this.setLine(this.task.instruction);
 
     // Kaŝludo: po pomyłce chmurki odpływają i dziecko dostaje nowy
     // podgląd — dopiero potem wszystko znów się chowa.
@@ -616,7 +687,7 @@ export class Game {
   }
 
   updateHud() {
-    el("star-count").textContent = this.save.stars;
+    el("star-count").textContent = this.balance;
     el("avatar-chip").innerHTML = this.save.avatar ? avatarArt(this.save.avatar) : "";
   }
 
@@ -625,7 +696,6 @@ export class Game {
     if (!this.save.words.some((w) => w.word === reward.word)) {
       this.save.words.push(reward);
       this.persist();
-      this.renderVortaro();
       this.renderSkillSpot(); // nowe słówko mogło właśnie odblokować akcję
     }
     setGlyph(el("reward-emoji"), reward.emoji);
@@ -663,20 +733,20 @@ export class Game {
     // Słówko jeszcze nieznane: tajemnicza, łagodna zachęta i powrót do zadania.
     if (!this.hasWord(sk.word)) {
       el("npc").className = "npc thinking";
-      el("instruction").textContent = sk.lockedLine;
+      this.setLine(sk.lockedLine);
       await speak(sk.lockedLine, this.voice);
       if (this.stale(s)) return;
       await wait(400);
       if (this.stale(s)) return;
       el("npc").className = "npc";
-      el("instruction").textContent = this.task.instruction;
+      this.setLine(this.task.instruction);
       this.locked = false;
       return;
     }
 
     // Scenka: pokazujemy "before" i czekamy na stuknięcie dziecka — nic nie
     // dzieje się samo, dopiero jego dotyk uruchamia przemianę.
-    el("instruction").textContent = sk.line;
+    this.setLine(sk.line);
     el("npc").className = "npc happy";
     el("objects").innerHTML =
       `<button id="skill-scene" class="skill-scene" aria-label="ago">${objSceneArt(sk.before) ?? sk.before}</button>`;
@@ -698,7 +768,7 @@ export class Game {
     playSuccess();
     this.dropConfetti();
     el("npc").className = "npc dance";
-    el("instruction").textContent = sk.praise;
+    this.setLine(sk.praise);
 
     const first = !this.save.skillsDone[this.zone.id];
     if (first) {
@@ -731,15 +801,21 @@ export class Game {
       const piece = document.createElement("div");
       piece.className = "falling-star";
       piece.innerHTML = randomOf(CONFETTI);
-      piece.style.left = `${5 + Math.random() * 90}vw`;
+      piece.style.left = `${5 + Math.random() * 90}%`;
       piece.style.animationDelay = `${Math.random() * 0.6}s`;
-      document.body.appendChild(piece);
+      el("app").appendChild(piece);
       setTimeout(() => piece.remove(), 2400);
     }
   }
 
   async finishZone() {
     if (!this.active) return;
+    const s = this.session;
+    if (this.zone.catch) {
+      el("btn-skill").classList.add("hidden");
+      await runCatch(this, this.zone, this.strings.numbers);
+      if (this.stale(s)) return;
+    }
     const prev = this.save.zones[this.zone.id] ?? { done: false, stars: 0 };
     this.save.zones[this.zone.id] = {
       done: true,
@@ -747,8 +823,7 @@ export class Game {
     };
     this.persist();
 
-    el("win-npc").innerHTML =
-      `${avatarArt(this.save.avatar)}<span class="win-party">${uiIcon("party", 44)}</span>${npcArt(this.zone.npc.id)}`;
+    el("win-npc").innerHTML = `<span>${avatarFigure(this.save.avatar)}</span><span>${npcFull(this.zone.npc.id)}</span>`;
     el("win-title").textContent = this.strings.winTitle;
     el("win-text").textContent = this.zone.winText;
     el("win-stars").innerHTML = starIcon(30).repeat(Math.min(this.sessionStars, 10));
@@ -764,22 +839,7 @@ export class Game {
     this.active = true;
     this.session++;
     this.reviewQueue = this.buildReviewQueue();
+    this.renderSkillSpot();
     this.showTask();
-  }
-
-  renderVortaro() {
-    const grid = el("vortaro-grid");
-    grid.innerHTML = "";
-    if (this.save.words.length === 0) {
-      grid.innerHTML = `<p class="vortaro-empty">${this.strings.vortaroEmpty}</p>`;
-      return;
-    }
-    for (const w of this.save.words) {
-      const item = document.createElement("button");
-      item.className = "vortaro-item";
-      item.innerHTML = `<span class="emoji">${objArt(w.emoji) ?? w.emoji}</span>${w.word}`;
-      item.addEventListener("pointerdown", () => speak(w.word, REWARD_VOICE));
-      grid.appendChild(item);
-    }
   }
 }

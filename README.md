@@ -49,17 +49,34 @@ W fazie 2 i tak planowane są nagrania lektorskie.
 ## 🏗️ Architektura
 
 ```
-index.html            # wszystkie ekrany (start, gra, wygrana, vortaro)
-css/style.css         # mobile-first, cele dotykowe ≥ 60 px, animacje CSS
+index.html            # wszystkie ekrany + wspólne gradienty i filtr światła
+css/style.css         # mobile-first, cele dotykowe ≥ 56 px, animacje CSS
 js/
   main.js             # bootstrap, obsługa ekranów, rejestracja SW
-  game.js             # silnik pętli gry (niezależny od treści!)
-  audio.js            # TTS (Web Speech) + efekty (Web Audio, syntetyzowane)
-  data/zones.js       # ★ CAŁA treść gry: strefy, NPC, zadania, słówka
+  game.js             # silnik pętli gry (niezależny od treści!) + układ sceny
+  catch.js            # „łapanie" na koniec strefy (liczenie unu–kvin)
+  map.js, mapArt.js   # mapa: logika spaceru / malowana wyspa
+  scenes.js, paint.js # malowane tła stref (canvas) i zestaw pędzli
+  characters.js       # postacie, awatary i ubrania (SVG)
+  objArt.js, art.js   # przedmioty, ikony interfejsu
+  wardrobe.js         # garderoba: ubrania za gwiazdki
+  garden.js           # Mia ĝardeno: układanka z poznanych słówek
+  album.js            # album naklejek (Mia Vortaro)
+  echo.js             # papuga-echo: nagraj się i posłuchaj
+  story.js            # bajka wprowadzająca i wybór postaci
+  audio.js            # nagrania lektorskie, zapasowy TTS, efekty
+  data/               # ★ CAŁA treść: zones(.pl/.en).js, story.js, i18n.js
+tools/generate-tts.mjs # nagrania lektorskie (Gemini TTS)
 sw.js                 # cache offline
-manifest.webmanifest  # instalacja PWA, blokada orientacji portrait
-assets/icon.svg       # ikona
 ```
+
+Tła nie są plikami graficznymi: `scenes.js` maluje je na płótnie w układzie
+600×900 z ustalonym ziarnem losowości, więc zawsze wyglądają tak samo i są
+ostre na każdym ekranie. Każda scena podaje też miejsca na przedmioty
+(`hang`/`sit`/`air`/`pond`), stąd jabłko wisi na gałęzi, a żaba siedzi na liściu.
+
+Mikrofon działa tylko w papudze-echo. Nagranie zostaje w pamięci karty,
+nigdzie nie jest wysyłane i przepada po odtworzeniu.
 
 Kluczowa zasada: **silnik nie zna żadnych słówek**. `game.js` wykonuje pętlę
 „instrukcja → interakcja → reakcja → nagroda" na danych ze `zones.js`.
@@ -130,9 +147,8 @@ Postęp (gwiazdki, zebrane słówka) zapisuje się w `localStorage`.
 - ✅ strefa Vilaĝo 🏡 z misiem Urso (dom, jedzenie, granda/malgranda przez skalę obiektów)
 - ✅ strefa Arbaro 🌳 z papugą Papago (zwierzęta, czasowniki ruchu — obiekty *animowane*: „Tuŝu la saltantan beston!")
 - ✅ zapis postępu per strefa (gwiazdki, ukończenie)
-- ✅ nagrania lektorskie przez OpenAI TTS — WYGENEROWANE dla wszystkich
-  197 kwestii gry (patrz sekcja „🎙️ Nagrania lektorskie (OpenAI TTS)"
-  niżej). Web Speech zostaje jako fallback (na wypadek braku pliku albo
+- ✅ nagrania lektorskie dla wszystkich kwestii gry (patrz sekcja
+  „🎙️ Nagrania lektorskie" niżej). Web Speech zostaje jako fallback (na wypadek braku pliku albo
   błędu odtwarzania), ale w normalnych warunkach gra mówi już nagranymi
   głosami
 
@@ -191,82 +207,52 @@ Postęp (gwiazdki, zebrane słówka) zapisuje się w `localStorage`.
   "to jest powtórka". Poprawna odpowiedź na powtórkę zeruje licznik (słówko
   przestaje wracać, dopóki znów się nie pomyli) — silnik wciąż nie zna żadnych
   KONKRETNYCH słówek, tylko generycznie operuje na polu `reward.word`
-- opcjonalnie: rozpoznawanie mowy (dziecko odpowiada głosem), tryb rodzica z podglądem postępów
+- opcjonalnie: tryb rodzica z podglądem postępów
+
+**Faza 5 (✅) — „Świetlista bajka"**
+- ✅ nowa grafika: malowane sceny, wyspa, postacie, które mrugają i mówią
+- ✅ przedmioty wtopione w scenę, zamiast rzędu kart
+- ✅ łapanie na koniec strefy, z liczeniem po esperancku do pięciu
+- ✅ papuga-echo, garderoba, Mia ĝardeno i album naklejek
 
 ### Jak dodać nowe treści
 
 - **Nowe zadanie/słówko**: dopisz obiekt do `tasks` w `js/data/zones.js`
   (z `type: "drag"` lub `"sequence"`, jeśli ma być inne niż stuknięcie)
-- **Nowa strefa**: dodaj wpis do `ZONES` (NPC, frazy, zadania, `map: {x, y}` — pozycja na wyspie w %) i dopisz jej id do `ZONE_ORDER` — mapa i ścieżka narysują się same
+- **Nowa strefa**: dodaj wpis do `ZONES` (NPC, frazy, zadania, `map: {x, y}` — pozycja na wyspie: x 0–100, y 0–160), scenę w `js/scenes.js` i dopisz jej id do `ZONE_ORDER` — mapa i ścieżka narysują się same
 - **Nowa akcja-słowo**: dodaj `skill` do strefy (patrz wyżej) — przycisk,
   blokada i iskierka na mapie zadziałają same
 - **Nowy typ interakcji**: dodaj pole `type` w zadaniu i gałąź w `game.js`
 
-## 🎙️ Nagrania lektorskie (OpenAI TTS)
+## 🎙️ Nagrania lektorskie (Google Gemini TTS)
 
-Web Speech API (darmowe głosy przeglądarki) działa jako fallback zawsze
-dostępny, ale bywa niespójne między urządzeniami i wymaga transliteracji-
--obejść (patrz komentarze w `js/audio.js`). Gra używa więc gotowych nagrań
-mp3, wygenerowanych raz, offline, przez OpenAI TTS — testy wykazały, że
-głosy **Marin, Nova, Sage i Coral** poprawnie wymawiają esperanckie słowa
-testowe (sciuro, birdo, hundino) bez żadnych sztuczek; **Shimmer, Cedar i
-Verse odrzucone** po odsłuchu (gorsza wymowa esperanckich skupisk
-spółgłosek, np. „sciuro" czytane jak angielskie „sh..."). Wyjątek: smok
-Drako dostał głos **Onyx** (żaden ze zweryfikowanych głosów nie brzmiał
-jak głęboki, dramatyczny smok) — jeszcze niepotwierdzony odsłuchem.
+Gra odtwarza gotowe pliki mp3 nagrane przez `tools/generate-tts.mjs`. Jeśli
+jakiegoś pliku brakuje, `js/audio.js` po cichu przechodzi na głos wbudowany
+w przeglądarkę — gra nigdy nie wymaga nagrań, żeby działać.
 
-**Jak to działa:**
-
-1. `tools/generate-tts.mjs` zbiera WSZYSTKIE unikalne kwestie wypowiadane
-   w grze (powitania NPC, historyjki, instrukcje zadań, frazy sukcesu/
-   pomyłki, teksty umiejętności, słówka-nagrody, bajka wprowadzająca, kilka
-   stałych fraz interfejsu) — bezpośrednio z `js/data/zones.js` i
-   `js/data/story.js`, więc nie trzeba niczego wypisywać ręcznie. Przed
-   wysłaniem do API tekst przechodzi `preprocessEsperantoForTTS()` —
-   rozbija myślnikiem trudne skupiska spółgłosek (`sc→s-ts`, `kn→k-n`,
-   `gn→g-n`, `pn→p-n`, `ps→p-s`, `mn→m-n`) i ziew samogłoskowy
-   (`i([aeou])→i-$1`, np. „papilio"→„papili-o") — bez tego model bywa
-   skłonny czytać je jak angielskie odpowiedniki. Do zapytania dołączona
-   jest też szczegółowa instrukcja esperanckiej fonetyki (`instructions`,
-   działa z modelem `gpt-4o-mini-tts`).
-2. Każdy z 6 NPC (+ narrator + osobny profil dla wolno wymawianych słówek-
-   -nagród) ma przypisany jeden ze zweryfikowanych głosów OpenAI,
-   różnicowany tempem i stylem (`ROLES` w skrypcie) — sam skrypt woła
-   `POST https://api.openai.com/v1/audio/speech` (model `gpt-4o-mini-tts`
-   domyślnie) i zapisuje wynik jako `assets/audio/<rola>-<hash>.mp3`.
-3. Wynikowa mapa `(tempo, wysokość, tekst) → ścieżka pliku` trafia do
-   `js/data/audioManifest.js`. `js/audio.js` sprawdza ten manifest w
-   `speak()`: jeśli jest nagranie — odtwarza je (`<audio>`); jeśli nie ma,
-   albo odtwarzanie się nie powiedzie (brak pliku, błąd sieci) — **zawsze**
-   przezroczyście spada na dotychczasową syntezę Web Speech. Gra nigdy nie
-   wymaga nagrań, żeby działać.
-
-**Uwaga o generacjach TTS:** OpenAI TTS czasem zwraca niemal ciche nagranie
-dla pojedynczego, krótkiego słowa (zdarzyło się to raz dla „dormi" —
-zmierzona amplituda ~0.001 zamiast typowych ~0.3-0.5). Zwykły retry
-(usunięcie pliku + ponowne uruchomienie skryptu) naprawia problem. Warto
-od czasu do czasu zmierzyć amplitudę wygenerowanych plików (Web Audio
-`decodeAudioData` + `getChannelData`), zwłaszcza dla nowych słówek-nagród.
-
-**Uruchomienie** (wymaga Node 18+ i klucza OpenAI):
+1. Skrypt zbiera wszystkie kwestie wprost z `js/data/`, więc nowych zadań nie
+   trzeba nigdzie dopisywać.
+2. Każda postać ma swój głos, styl i model (`ROLES`). Role są rozdzielone na
+   dwa modele, bo Google liczy limit dzienny osobno dla każdego z nich.
+3. Każde nagranie jest zapisywane ze słuchu przez drugi model, który nie zna
+   tekstu. Gdy zapis się różni, skrypt próbuje do 3 razy i zostawia najlepszą
+   wersję, a wątpliwe wypisuje na końcu do odsłuchania.
+4. Pliki od Google mają przedrostek `g-`. Pliki bez niego to starsze nagrania
+   OpenAI: grają, dopóki skrypt ich nie wymieni.
 
 ```bash
-OPENAI_API_KEY=sk-... node tools/generate-tts.mjs
-# albo najpierw podgląd listy fraz bez wywoływania API:
+# podgląd, ile zostało do nagrania:
 node tools/generate-tts.mjs --dry-run
+# nagrywanie (Node 20+, ffmpeg, klucz Google AI Studio):
+GOOGLE_TTS_API_KEY=... node tools/generate-tts.mjs
 ```
 
-Bezpieczne do przerwania i ponownego uruchomienia w dowolnym momencie —
-pomija kwestie, dla których plik mp3 już istnieje na dysku i jest wpisany
-w manifeście, więc generowanie można robić stopniowo, strefa po strefie.
-Nowe zadanie/strefa/frazę dopisane później do `zones.js` automatycznie
-pojawią się na liście przy kolejnym uruchomieniu skryptu — nic nie trzeba
-synchronizować ręcznie poza czterema stałymi frazami interfejsu wypisanymi
-wprost w `tools/generate-tts.mjs` (`NARRATOR_UI_LINES`).
+Limit na pierwszym płatnym progu to 100 nagrań dziennie na model. Po jego
+wyczerpaniu skrypt kończy pracę; uruchomiony następnego dnia robi resztę.
 
 ## 🎨 Zasady projektowe
 
 - cele dotykowe ≥ 60 px, jedna czynność na ekran, brak tekstu wymagającego czytania
 - NPC mówi **wyłącznie po esperancku**; interfejs oparty na ikonach
 - sukces = celebracja; porażka = tylko łagodna zachęta (bez pasków życia, timerów, punktów ujemnych)
-- grafika: emoji jako placeholdery → docelowo prosty, przyjazny styl kreskówkowy
+- emoji w danych to tylko klucze: `objArt.js` zamienia je na własne rysunki

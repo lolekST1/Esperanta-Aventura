@@ -8,7 +8,7 @@ export const ZONES = {
     id: "fruktejo",
     name: "Orchard",
     mapEmoji: "🍎",
-    map: { x: 22, y: 74 },
+    map: { x: 27, y: 127 },
     npc: {
       id: "vulpo",
       emoji: "🦊",
@@ -30,6 +30,15 @@ export const ZONES = {
       praise: "Look! The little tree grew!",
       lockedLine: "Shh... that's a secret. Learn more words!",
       reward: { word: "tree", emoji: "🌳" },
+    },
+    // Minigra na koniec strefy: dziecko łapie pięć sztuk tego samego
+    // (liczebniki + liczba mnoga). move: fall | rise | flutter.
+    catch: {
+      emoji: "🍎",
+      others: ["🍌", "🍐"],
+      move: "fall",
+      instruction: "Catch the apples!",
+      done: "Five apples!",
     },
     retryPhrases: [
       "Hmm... try again!",
@@ -116,7 +125,7 @@ export const ZONES = {
     id: "vilago",
     name: "Village",
     mapEmoji: "🏡",
-    map: { x: 48, y: 50 },
+    map: { x: 67, y: 114 },
     npc: {
       id: "urso",
       emoji: "🐻",
@@ -138,6 +147,13 @@ export const ZONES = {
       praise: "The door opened! Here's a gift for you!",
       lockedLine: "Hmm... the door is locked, dear. Learn more words.",
       reward: { word: "gift", emoji: "🎁" },
+    },
+    catch: {
+      emoji: "🍰",
+      others: ["🍞", "🥛"],
+      move: "fall",
+      instruction: "Catch the cakes!",
+      done: "Five cakes!",
     },
     retryPhrases: [
       "Hmm... try again, dear.",
@@ -242,7 +258,7 @@ export const ZONES = {
     id: "arbaro",
     name: "Forest",
     mapEmoji: "🌳",
-    map: { x: 75, y: 26 },
+    map: { x: 29, y: 95 },
     npc: {
       id: "papago",
       emoji: "🦜",
@@ -264,6 +280,13 @@ export const ZONES = {
       praise: "The birds are singing for you! Singing!",
       lockedLine: "The birds are hungry... Learn more words! More words!",
       reward: { word: "to sing", emoji: "🎶" },
+    },
+    catch: {
+      emoji: "🦋",
+      others: ["🐦", "🐸"],
+      move: "flutter",
+      instruction: "Catch the butterflies! Butterflies!",
+      done: "Five butterflies!",
     },
     retryPhrases: [
       "Try again! Try again!",
@@ -359,7 +382,7 @@ export const ZONES = {
     id: "monto",
     name: "Mountain",
     mapEmoji: "🏔️",
-    map: { x: 40, y: 30 },
+    map: { x: 63, y: 84 },
     npc: {
       id: "strigo",
       emoji: "🦉",
@@ -372,6 +395,13 @@ export const ZONES = {
       "Do you like riddles? Let's play, hoo-hoo!",
     ],
     winText: "Hoo-hoo! You solved all my riddles! You are very wise!",
+    catch: {
+      emoji: "⭐",
+      others: ["🌙", "☀️"],
+      move: "fall",
+      instruction: "Catch the stars, hoo-hoo!",
+      done: "Five stars!",
+    },
     retryPhrases: [
       "Hoo... think some more!",
       "Not quite... look closely, hoo-hoo!",
@@ -478,7 +508,7 @@ export const ZONES = {
     id: "marbordo",
     name: "Seaside",
     mapEmoji: "🏖️",
-    map: { x: 84, y: 66 },
+    map: { x: 81, y: 59 },
     npc: {
       id: "kankro",
       emoji: "🦀",
@@ -491,6 +521,13 @@ export const ZONES = {
       "Will you help me understand the weather and my feelings?",
     ],
     winText: "Click-click! Thank you! Now I understand all the weather... and myself!",
+    catch: {
+      emoji: "☁️",
+      others: ["☀️", "💨"],
+      move: "flutter",
+      instruction: "Click-click! Catch the clouds!",
+      done: "Five clouds!",
+    },
     retryPhrases: [
       "Click... try again!",
       "Not quite... try again, friend!",
@@ -597,7 +634,7 @@ export const ZONES = {
     id: "kastelo",
     name: "Castle",
     mapEmoji: "🏰",
-    map: { x: 25, y: 45 },
+    map: { x: 35, y: 55 },
     npc: {
       id: "drako",
       emoji: "🐉",
@@ -610,6 +647,13 @@ export const ZONES = {
       "Are you brave enough to help me?",
     ],
     winText: "Ha! You are truly brave! The castle is now your friend!",
+    catch: {
+      emoji: "👑",
+      others: ["🔑", "⚔️"],
+      move: "fall",
+      instruction: "Ha! Catch the crowns!",
+      done: "Five crowns!",
+    },
     retryPhrases: [
       "Ha... try again!",
       "Not quite, brave one! Try again!",
@@ -725,7 +769,7 @@ export const ZONES = {
     id: "cielo",
     name: "Sky",
     mapEmoji: "☁️",
-    map: { x: 60, y: 18 },
+    map: { x: 58, y: 20 },
     npc: {
       id: "nubeto",
       emoji: "☁️",
@@ -747,6 +791,13 @@ export const ZONES = {
       praise: "Oh! A rainbow! Here is the treasure of the sky!",
       lockedLine: "Shh... the cloud is hiding something... Learn more words!",
       reward: { word: "friend", emoji: "🤗" },
+    },
+    catch: {
+      emoji: "🎈",
+      others: ["🪁", "✈️"],
+      move: "rise",
+      instruction: "Catch the balloons! Puff-puff!",
+      done: "Five balloons!",
     },
     retryPhrases: [
       "Puff... try again!",

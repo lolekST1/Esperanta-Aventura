@@ -10,7 +10,7 @@
 // (pauzy, przejścia) jest sterowane faktyczną długością wypowiedzi.
 //
 // Nagrania lektorskie: jeśli dla danej (tekst, profil) pary istnieje wpis
-// w AUDIO_MANIFEST (wygenerowany przez tools/generate-tts.mjs z OpenAI TTS),
+// w AUDIO_MANIFEST (wygenerowany przez tools/generate-tts.mjs z Google Gemini TTS),
 // speak() odtwarza GOTOWY plik mp3 zamiast syntezy Web Speech — lepsza,
 // spójna wymowa esperanta bez transliteracji-obejść poniżej. Cokolwiek
 // jeszcze nie zostało nagrane (albo odtwarzanie się nie uda) spada na
@@ -308,10 +308,18 @@ function playRecording(src, text, profile) {
   });
 }
 
+// Kto teraz mówi — CSS otwiera wtedy usta postaci (html[data-speaking]).
+let speakToken = 0;
+
 export function speak(text, profile = NARRATOR) {
+  const t = ++speakToken;
+  const root = document.documentElement;
+  root.dataset.speaking = profile === NARRATOR || profile === REWARD_VOICE ? "narrator" : "npc";
   const recorded = AUDIO_MANIFEST[manifestKey(text, profile)];
-  if (recorded) return playRecording(recorded, text, profile);
-  return speakSynthesized(text, profile);
+  const said = recorded ? playRecording(recorded, text, profile) : speakSynthesized(text, profile);
+  return said.then(() => {
+    if (t === speakToken) delete root.dataset.speaking;
+  });
 }
 
 function speakSynthesized(text, profile = NARRATOR) {
@@ -367,7 +375,7 @@ export function stopSpeech() {
 // Bumpowane ręcznie przy każdej zmianie wymowy/audio — widoczne na ⚙️,
 // żeby łatwo sprawdzić, czy przeglądarka na pewno wczytała najnowszą
 // wersję (PWA potrafi trzymać starą do czasu pełnego zamknięcia+otwarcia).
-export const GAME_VERSION = "v31-i18n";
+export const GAME_VERSION = "v32-fabelo";
 
 export function diagnostics() {
   const ua = navigator.userAgent || "";

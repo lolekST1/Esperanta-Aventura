@@ -28,6 +28,8 @@
 //   lockedLine       — łagodna zachęta, gdy słówko jeszcze nieznane
 //   reward           — słówko-nagroda za pierwsze użycie akcji
 //
+// Pozycja na mapie (zone.map): x w 0–100, y w 0–160 — wyspa jest pionowa.
+//
 // NPC mają osobowości słyszalne we frazach ORAZ w głosie (voice: rate/pitch
 // dla TTS): Vulpo jest szybki i wysoki, Urso powolny i niski, Papago
 // wysoki, skrzekliwy i wszystko powtarza dwa razy, Strigo mądry i spokojny,
@@ -40,7 +42,7 @@ export const ZONES = {
     id: "fruktejo",
     name: "Fruktejo",
     mapEmoji: "🍎",
-    map: { x: 22, y: 74 },
+    map: { x: 27, y: 127 },
     npc: {
       id: "vulpo",
       emoji: "🦊",
@@ -66,6 +68,15 @@ export const ZONES = {
       praise: "Rigardu! La arbeto kreskis!",
       lockedLine: "Ŝŝŝ... tio estas sekreto. Lernu pli da vortoj!",
       reward: { word: "arbo", emoji: "🌳" },
+    },
+    // Minigra na koniec strefy: dziecko łapie pięć sztuk tego samego
+    // (liczebniki + liczba mnoga). move: fall | rise | flutter.
+    catch: {
+      emoji: "🍎",
+      others: ["🍌", "🍐"],
+      move: "fall",
+      instruction: "Kaptu la pomojn!",
+      done: "Kvin pomoj!",
     },
     retryPhrases: [
       "Hmm... provu denove!",
@@ -152,7 +163,7 @@ export const ZONES = {
     id: "vilago",
     name: "Vilaĝo",
     mapEmoji: "🏡",
-    map: { x: 48, y: 50 },
+    map: { x: 67, y: 114 },
     npc: {
       id: "urso",
       emoji: "🐻",
@@ -175,6 +186,13 @@ export const ZONES = {
       praise: "La pordo malfermiĝis! Jen donaco por vi!",
       lockedLine: "Hmm... la pordo estas ŝlosita, kara. Lernu pli da vortoj.",
       reward: { word: "donaco", emoji: "🎁" },
+    },
+    catch: {
+      emoji: "🍰",
+      others: ["🍞", "🥛"],
+      move: "fall",
+      instruction: "Kaptu la kukojn!",
+      done: "Kvin kukoj!",
     },
     retryPhrases: [
       "Hmm... provu denove, kara.",
@@ -279,7 +297,7 @@ export const ZONES = {
     id: "arbaro",
     name: "Arbaro",
     mapEmoji: "🌳",
-    map: { x: 75, y: 26 },
+    map: { x: 29, y: 95 },
     npc: {
       id: "papago",
       emoji: "🦜",
@@ -302,6 +320,13 @@ export const ZONES = {
       praise: "La birdoj kantas por vi! Kantas!",
       lockedLine: "La birdoj malsatas... Lernu pli da vortoj! Pli da vortoj!",
       reward: { word: "kanti", emoji: "🎶" },
+    },
+    catch: {
+      emoji: "🦋",
+      others: ["🐦", "🐸"],
+      move: "flutter",
+      instruction: "Kaptu la papiliojn! Papiliojn!",
+      done: "Kvin papilioj!",
     },
     retryPhrases: [
       "Provu denove! Provu denove!",
@@ -397,7 +422,7 @@ export const ZONES = {
     id: "monto",
     name: "Monto",
     mapEmoji: "🏔️",
-    map: { x: 40, y: 30 },
+    map: { x: 63, y: 84 },
     npc: {
       id: "strigo",
       emoji: "🦉",
@@ -410,6 +435,13 @@ export const ZONES = {
       "Ĉu vi ŝatas enigmojn? Ni ludu, hu-hu!",
     ],
     winText: "Hu-hu! Vi solvis ĉiujn miajn enigmojn! Vi estas tre saĝa!",
+    catch: {
+      emoji: "⭐",
+      others: ["🌙", "☀️"],
+      move: "fall",
+      instruction: "Kaptu la stelojn, hu-hu!",
+      done: "Kvin steloj!",
+    },
     retryPhrases: [
       "Hu... pensu ankoraŭ!",
       "Ne tute... rigardu bone, hu-hu!",
@@ -519,7 +551,7 @@ export const ZONES = {
     id: "marbordo",
     name: "Marbordo",
     mapEmoji: "🏖️",
-    map: { x: 84, y: 66 },
+    map: { x: 81, y: 59 },
     npc: {
       id: "kankro",
       emoji: "🦀",
@@ -532,6 +564,13 @@ export const ZONES = {
       "Ĉu vi helpos min kompreni la veteron kaj miajn sentojn?",
     ],
     winText: "Klik-klik! Dankon! Nun mi komprenas la tutan veteron... kaj min mem!",
+    catch: {
+      emoji: "☁️",
+      others: ["☀️", "💨"],
+      move: "flutter",
+      instruction: "Klik-klik! Kaptu la nubojn!",
+      done: "Kvin nuboj!",
+    },
     retryPhrases: [
       "Klik... provu denove!",
       "Ne tute... provu ankoraŭ, amiko!",
@@ -639,7 +678,7 @@ export const ZONES = {
     id: "kastelo",
     name: "Kastelo",
     mapEmoji: "🏰",
-    map: { x: 25, y: 45 },
+    map: { x: 35, y: 55 },
     npc: {
       id: "drako",
       emoji: "🐉",
@@ -652,6 +691,13 @@ export const ZONES = {
       "Ĉu vi estas sufiĉe kuraĝa por helpi min?",
     ],
     winText: "Ha! Vi estas vere kuraĝa! La kastelo nun estas via amiko!",
+    catch: {
+      emoji: "👑",
+      others: ["🔑", "⚔️"],
+      move: "fall",
+      instruction: "Ha! Kaptu la kronojn!",
+      done: "Kvin kronoj!",
+    },
     retryPhrases: [
       "Ha... provu denove!",
       "Ne tute, kuraĝulo! Provu ankoraŭ!",
@@ -770,7 +816,7 @@ export const ZONES = {
     id: "cielo",
     name: "Ĉielo",
     mapEmoji: "☁️",
-    map: { x: 60, y: 18 },
+    map: { x: 58, y: 20 },
     npc: {
       id: "nubeto",
       emoji: "☁️",
@@ -794,6 +840,13 @@ export const ZONES = {
       praise: "Ho! Ĉielarko! Jen la trezoro de la ĉielo!",
       lockedLine: "Ŝŝŝ... la nubo kaŝas ion... Lernu pli da vortoj!",
       reward: { word: "amiko", emoji: "🤗" },
+    },
+    catch: {
+      emoji: "🎈",
+      others: ["🪁", "✈️"],
+      move: "rise",
+      instruction: "Kaptu la balonojn! Puf-puf!",
+      done: "Kvin balonoj!",
     },
     retryPhrases: [
       "Puf... provu denove!",

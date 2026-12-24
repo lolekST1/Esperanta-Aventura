@@ -8,7 +8,7 @@ export const ZONES = {
     id: "fruktejo",
     name: "Sad",
     mapEmoji: "🍎",
-    map: { x: 22, y: 74 },
+    map: { x: 27, y: 127 },
     npc: {
       id: "vulpo",
       emoji: "🦊",
@@ -30,6 +30,15 @@ export const ZONES = {
       praise: "Patrz! Drzewko urosło!",
       lockedLine: "Ciii... to sekret. Naucz się więcej słówek!",
       reward: { word: "drzewo", emoji: "🌳" },
+    },
+    // Minigra na koniec strefy: dziecko łapie pięć sztuk tego samego
+    // (liczebniki + liczba mnoga). move: fall | rise | flutter.
+    catch: {
+      emoji: "🍎",
+      others: ["🍌", "🍐"],
+      move: "fall",
+      instruction: "Łap jabłka!",
+      done: "Pięć jabłek!",
     },
     retryPhrases: [
       "Hmm... spróbuj jeszcze raz!",
@@ -116,7 +125,7 @@ export const ZONES = {
     id: "vilago",
     name: "Wioska",
     mapEmoji: "🏡",
-    map: { x: 48, y: 50 },
+    map: { x: 67, y: 114 },
     npc: {
       id: "urso",
       emoji: "🐻",
@@ -138,6 +147,13 @@ export const ZONES = {
       praise: "Drzwi się otworzyły! Oto prezent dla ciebie!",
       lockedLine: "Hmm... drzwi są zamknięte, kochanie. Naucz się więcej słówek.",
       reward: { word: "prezent", emoji: "🎁" },
+    },
+    catch: {
+      emoji: "🍰",
+      others: ["🍞", "🥛"],
+      move: "fall",
+      instruction: "Łap ciastka!",
+      done: "Pięć ciastek!",
     },
     retryPhrases: [
       "Hmm... spróbuj jeszcze raz, kochanie.",
@@ -242,7 +258,7 @@ export const ZONES = {
     id: "arbaro",
     name: "Las",
     mapEmoji: "🌳",
-    map: { x: 75, y: 26 },
+    map: { x: 29, y: 95 },
     npc: {
       id: "papago",
       emoji: "🦜",
@@ -264,6 +280,13 @@ export const ZONES = {
       praise: "Ptaki śpiewają dla ciebie! Śpiewają!",
       lockedLine: "Ptaki są głodne... Naucz się więcej słówek! Więcej słówek!",
       reward: { word: "śpiewać", emoji: "🎶" },
+    },
+    catch: {
+      emoji: "🦋",
+      others: ["🐦", "🐸"],
+      move: "flutter",
+      instruction: "Łap motyle! Motyle!",
+      done: "Pięć motyli!",
     },
     retryPhrases: [
       "Spróbuj jeszcze raz! Spróbuj jeszcze raz!",
@@ -359,7 +382,7 @@ export const ZONES = {
     id: "monto",
     name: "Góra",
     mapEmoji: "🏔️",
-    map: { x: 40, y: 30 },
+    map: { x: 63, y: 84 },
     npc: {
       id: "strigo",
       emoji: "🦉",
@@ -372,6 +395,13 @@ export const ZONES = {
       "Lubisz zagadki? Pobawmy się, hu-hu!",
     ],
     winText: "Hu-hu! Rozwiązałeś wszystkie moje zagadki! Jesteś bardzo mądry!",
+    catch: {
+      emoji: "⭐",
+      others: ["🌙", "☀️"],
+      move: "fall",
+      instruction: "Łap gwiazdy, hu-hu!",
+      done: "Pięć gwiazd!",
+    },
     retryPhrases: [
       "Hu... pomyśl jeszcze!",
       "Nie do końca... popatrz dobrze, hu-hu!",
@@ -478,7 +508,7 @@ export const ZONES = {
     id: "marbordo",
     name: "Wybrzeże",
     mapEmoji: "🏖️",
-    map: { x: 84, y: 66 },
+    map: { x: 81, y: 59 },
     npc: {
       id: "kankro",
       emoji: "🦀",
@@ -491,6 +521,13 @@ export const ZONES = {
       "Pomożesz mi zrozumieć pogodę i moje uczucia?",
     ],
     winText: "Klik-klik! Dziękuję! Teraz rozumiem całą pogodę... i samego siebie!",
+    catch: {
+      emoji: "☁️",
+      others: ["☀️", "💨"],
+      move: "flutter",
+      instruction: "Klik-klik! Łap chmury!",
+      done: "Pięć chmur!",
+    },
     retryPhrases: [
       "Klik... spróbuj jeszcze raz!",
       "Nie do końca... spróbuj ponownie, przyjacielu!",
@@ -597,7 +634,7 @@ export const ZONES = {
     id: "kastelo",
     name: "Zamek",
     mapEmoji: "🏰",
-    map: { x: 25, y: 45 },
+    map: { x: 35, y: 55 },
     npc: {
       id: "drako",
       emoji: "🐉",
@@ -610,6 +647,13 @@ export const ZONES = {
       "Czy jesteś dość odważny, by mi pomóc?",
     ],
     winText: "Ha! Jesteś naprawdę odważny! Zamek jest teraz twoim przyjacielem!",
+    catch: {
+      emoji: "👑",
+      others: ["🔑", "⚔️"],
+      move: "fall",
+      instruction: "Ha! Łap korony!",
+      done: "Pięć koron!",
+    },
     retryPhrases: [
       "Ha... spróbuj jeszcze raz!",
       "Nie do końca, śmiałku! Spróbuj ponownie!",
@@ -725,7 +769,7 @@ export const ZONES = {
     id: "cielo",
     name: "Niebo",
     mapEmoji: "☁️",
-    map: { x: 60, y: 18 },
+    map: { x: 58, y: 20 },
     npc: {
       id: "nubeto",
       emoji: "☁️",
@@ -747,6 +791,13 @@ export const ZONES = {
       praise: "Ho! Tęcza! Oto skarb nieba!",
       lockedLine: "Ciii... chmura coś ukrywa... Naucz się więcej słówek!",
       reward: { word: "przyjaciel", emoji: "🤗" },
+    },
+    catch: {
+      emoji: "🎈",
+      others: ["🪁", "✈️"],
+      move: "rise",
+      instruction: "Łap balony! Puf-puf!",
+      done: "Pięć balonów!",
     },
     retryPhrases: [
       "Puf... spróbuj jeszcze raz!",

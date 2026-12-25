@@ -234,10 +234,12 @@ w przeglądarkę — gra nigdy nie wymaga nagrań, żeby działać.
    trzeba nigdzie dopisywać.
 2. Każda postać ma swój głos, styl i model (`ROLES`). Role są rozdzielone na
    dwa modele, bo Google liczy limit dzienny osobno dla każdego z nich.
-3. Każde nagranie jest zapisywane ze słuchu przez drugi model, który nie zna
+3. Jeden z modeli czyta na głos także samo polecenie po angielsku; skrypt
+   wycina ten wstęp, a nagranie, w którym by został, odrzuca.
+4. Każde nagranie jest zapisywane ze słuchu przez drugi model, który nie zna
    tekstu. Gdy zapis się różni, skrypt próbuje do 3 razy i zostawia najlepszą
    wersję, a wątpliwe wypisuje na końcu do odsłuchania.
-4. Pliki od Google mają przedrostek `g-`. Pliki bez niego to starsze nagrania
+5. Pliki od Google mają przedrostek `g-`. Pliki bez niego to starsze nagrania
    OpenAI: grają, dopóki skrypt ich nie wymieni.
 
 ```bash

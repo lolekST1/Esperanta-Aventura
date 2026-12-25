@@ -38,7 +38,7 @@ const MANIFEST_PATH = path.join(ROOT, "js", "data", "audioManifest.js");
 // wyczerpaniu limitu skrypt kończy pracę, a kolejne uruchomienie dogrywa resztę.
 const FLASH_38 = "gemini-3.8-flash-tts";
 const FLASH_31 = "gemini-3.1-flash-tts-preview";
-const JUDGE = process.env.GOOGLE_JUDGE_MODEL ?? "gemini-3.1-pro-preview";
+const JUDGE = process.env.GOOGLE_JUDGE_MODEL ?? "gemini-3.8-flash";
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 const PARALLEL = 4;
 const MAX_TAKES = 3;
@@ -194,13 +194,13 @@ async function gemini(apiKey, model, body) {
   }
 }
 
-// WAV/PCM → mp3 z obciętą ciszą i wyrównaną głośnością.
-function convert(audio, isWav) {
+// WAV/mp3/PCM (od sekundy `from`) → mp3 z obciętą ciszą i wyrównaną głośnością.
+function convert(audio, isFile, from) {
   return new Promise((resolve, reject) => {
-    const input = isWav ? ["-i", "pipe:0"] : ["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0"];
+    const input = isFile ? ["-i", "pipe:0"] : ["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0"];
     const trim = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05";
     const ff = spawn("ffmpeg", ["-v", "error", ...input,
-      "-af", `${trim},areverse,${trim},areverse,apad=pad_dur=0.12,loudnorm=I=-17:TP=-1.5:LRA=11`,
+      "-af", `atrim=start=${from},asetpts=PTS-STARTPTS,${trim},areverse,${trim},areverse,apad=pad_dur=0.12,loudnorm=I=-17:TP=-1.5:LRA=11`,
       "-ar", "24000", "-ac", "1", "-b:a", "64k", "-f", "mp3", "pipe:1"]);
     const timer = setTimeout(() => { ff.kill("SIGKILL"); reject(new Error("ffmpeg się zawiesił")); }, 20000);
     const out = [];
@@ -216,9 +216,9 @@ function convert(audio, isWav) {
 
 // ffmpeg 6.1 co jakiś czas zawiesza się już po wczytaniu dźwięku. Płatne
 // ujęcie szkoda tracić, więc konwersję ponawiamy.
-async function toMp3(audio, isWav) {
+async function toMp3(audio, isFile, from = 0) {
   for (let i = 0; ; i++) {
-    try { return await convert(audio, isWav); } catch (e) { if (i === 2) throw e; }
+    try { return await convert(audio, isFile, from); } catch (e) { if (i === 2) throw e; }
   }
 }
 
@@ -240,11 +240,12 @@ async function generateOne(apiKey, text, role) {
 
 // Kontrola jakości: osobny model słucha nagrania NIE znając oczekiwanego
 // tekstu i zapisuje, co usłyszał. Różnica = zły odczyt albo zła wymowa.
+// Uwaga: pytany wprost o esperanto po cichu pomija angielski wstęp.
 async function hear(apiKey, mp3) {
   const data = await gemini(apiKey, JUDGE, {
     contents: [{ parts: [
       { inlineData: { mimeType: "audio/mp3", data: mp3.toString("base64") } },
-      { text: "The recording is in Esperanto. Transcribe exactly the sounds you hear in phonetic Esperanto spelling, even if it gives a non-word. Output only the transcription." },
+      { text: "Transcribe EVERYTHING spoken in this recording from the very first second, verbatim, in whatever languages occur (possibly English, possibly Esperanto, possibly both). Do not skip or omit anything. Spell Esperanto phonetically as heard. Output only the transcription." },
     ] }],
   });
   return data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim() ?? "";
@@ -264,16 +265,59 @@ function distance(a, b) {
   return row[b.length];
 }
 
+// gemini-3.8-flash-tts czyta na głos także samo polecenie ("Say slowly...,
+// in Esperanto:"). Po nim robi wyraźną pauzę, więc wstęp wycinamy: próbujemy
+// ciąć w najdłuższych pauzach i zostawiamy cięcie najbliższe tekstowi.
+const hasIntro = (heard) => /^\W*say\b|\bin esperanto\b/i.test(heard);
+
+function pauses(mp3) {
+  return new Promise((resolve, reject) => {
+    const ff = spawn("ffmpeg", ["-i", "pipe:0", "-af", "silencedetect=n=-38dB:d=0.12", "-f", "null", "-"]);
+    let log = "";
+    ff.stderr.on("data", (d) => (log += d));
+    ff.on("error", reject);
+    ff.on("close", () => {
+      const at = (re) => [...log.matchAll(re)].map((m) => Number(m[1]));
+      const ends = at(/silence_end: ([\d.]+)/g);
+      resolve(at(/silence_start: ([\d.]+)/g).map((start, i) => ({ start, end: ends[i] ?? start })));
+    });
+    ff.stdin.on("error", () => {});
+    ff.stdin.end(mp3);
+  });
+}
+
+async function cutIntro(apiKey, mp3, text) {
+  const all = await pauses(mp3);
+  const spots = all.slice(0, -1) // ostatnia to cisza na końcu pliku
+    .filter((p) => p.start > 2.5)
+    .sort((a, b) => (b.end - b.start) - (a.end - a.start))
+    .slice(0, 5);
+  let best = null;
+  for (const p of spots) {
+    const cut = await toMp3(mp3, true, p.end - 0.06);
+    const heard = await hear(apiKey, cut);
+    const miss = hasIntro(heard) ? Infinity : distance(letters(text), letters(heard));
+    if (!best || miss < best.miss) best = { mp3: cut, heard, miss };
+    if (clean(text, miss)) break;
+  }
+  return best ?? { mp3, heard: "", miss: Infinity };
+}
+
+const clean = (text, miss) => miss <= letters(text).length * 0.08;
+
 // Do MAX_TAKES ujęć; wygrywa pierwsze czyste albo najbliższe tekstowi.
 async function bestTake(apiKey, text, role) {
   let best = null;
   for (let i = 0; i < MAX_TAKES; i++) {
     const mp3 = await generateOne(apiKey, text, role);
     const heard = await hear(apiKey, mp3);
-    const miss = distance(letters(text), letters(heard));
-    if (!best || miss < best.miss) best = { mp3, heard, miss };
-    if (miss <= letters(text).length * 0.08) break; // jedna litera w długim zdaniu to zwykle błąd słuchacza, nie lektora
+    const take = hasIntro(heard)
+      ? await cutIntro(apiKey, mp3, text)
+      : { mp3, heard, miss: distance(letters(text), letters(heard)) };
+    if (!best || take.miss < best.miss) best = take;
+    if (clean(text, take.miss)) break; // jedna litera w długim zdaniu to zwykle błąd słuchacza, nie lektora
   }
+  if (best.miss === Infinity) throw new Error("w nagraniu zostało angielskie polecenie");
   return best;
 }
 

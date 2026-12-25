@@ -16,6 +16,7 @@ import { openGarden } from "./garden.js";
 import { renderAlbum } from "./album.js";
 import { initEcho } from "./echo.js";
 import { mountScene } from "./scenes.js";
+import { repairCanvases } from "./paint.js";
 import { CHARACTER_DEFS } from "./characters.js";
 import { runIntro } from "./story.js";
 import { loadContent, getLang, setLang } from "./data/content.js";
@@ -98,11 +99,15 @@ function showScreen(name) {
   screen = name;
   resume = null;
   for (const s of SCREENS) el(s).classList.toggle("hidden", s !== name);
+  repairCanvases();
   const bareScreen = name === "start-screen" || name === "story-screen";
   el("topbar").classList.toggle("hidden", bareScreen);
   el("btn-map").classList.toggle("hidden", name === "map-screen");
   el("topbar").classList.toggle("on-map", name === "map-screen");
 }
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden) repairCanvases(); });
+window.addEventListener("pageshow", repairCanvases);
 
 function paintStart() {
   mountScene(el("start-bg"), el("start-front"), "komenco");

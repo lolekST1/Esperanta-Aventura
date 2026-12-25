@@ -16,6 +16,38 @@ export function rng(seed) {
   };
 }
 
+// ---------- Płótna, które przeżyją telefon ----------
+// Telefon potrafi po cichu wyczyścić płótno (gra w tle, brak pamięci karty
+// graficznej) i zostaje pusty ekran. Dlatego malujemy w zwykłej pamięci
+// (willReadFrequently wyłącza akcelerację), a każde płótno pamięta, jak je
+// namalować od nowa. Znacznik w rogu mówi, czy obraz nadal istnieje.
+export function paintCanvas(canvas, w, h, draw) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.repaint = () => {
+    canvas.width = Math.round(w * dpr); // zmiana rozmiaru czyści płótno i stan pędzla
+    canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    draw(ctx, dpr);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(255,255,255,0.03)";
+    ctx.fillRect(0, 0, 1, 1);
+  };
+  canvas.oncontextrestored = canvas.repaint;
+  canvas.repaint();
+}
+
+const isBlank = (c) => c.getContext("2d").getImageData(0, 0, 1, 1).data[3] === 0;
+
+// Domalowuje wszystko, co zniknęło. Wołane przy zmianie ekranu i po
+// powrocie do gry z tła.
+export function repairCanvases() {
+  for (const c of document.querySelectorAll("canvas")) {
+    if (c.repaint && isBlank(c)) c.repaint();
+  }
+}
+
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

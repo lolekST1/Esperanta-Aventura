@@ -195,22 +195,31 @@ async function gemini(apiKey, model, body) {
 }
 
 // WAV/PCM → mp3 z obciętą ciszą i wyrównaną głośnością.
-function toMp3(audio, isWav) {
+function convert(audio, isWav) {
   return new Promise((resolve, reject) => {
     const input = isWav ? ["-i", "pipe:0"] : ["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0"];
     const trim = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05";
     const ff = spawn("ffmpeg", ["-v", "error", ...input,
       "-af", `${trim},areverse,${trim},areverse,apad=pad_dur=0.12,loudnorm=I=-17:TP=-1.5:LRA=11`,
       "-ar", "24000", "-ac", "1", "-b:a", "64k", "-f", "mp3", "pipe:1"]);
+    const timer = setTimeout(() => { ff.kill("SIGKILL"); reject(new Error("ffmpeg się zawiesił")); }, 20000);
     const out = [];
     const err = [];
     ff.stdout.on("data", (d) => out.push(d));
     ff.stderr.on("data", (d) => err.push(d));
     ff.on("error", reject);
-    ff.on("close", (c) => (c === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`ffmpeg: ${Buffer.concat(err)}`))));
+    ff.on("close", (c) => clearTimeout(timer) || (c === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`ffmpeg: ${Buffer.concat(err)}`))));
     ff.stdin.on("error", () => {});
     ff.stdin.end(audio);
   });
+}
+
+// ffmpeg 6.1 co jakiś czas zawiesza się już po wczytaniu dźwięku. Płatne
+// ujęcie szkoda tracić, więc konwersję ponawiamy.
+async function toMp3(audio, isWav) {
+  for (let i = 0; ; i++) {
+    try { return await convert(audio, isWav); } catch (e) { if (i === 2) throw e; }
+  }
 }
 
 async function generateOne(apiKey, text, role) {

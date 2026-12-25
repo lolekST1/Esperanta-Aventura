@@ -2,7 +2,7 @@
 // 6× współrzędne stref (zone.map: x 0–100, y 0–160). Morze wypełnia cały
 // ekran, a wyspa mieści się w podanym prostokącie `box`.
 
-import { painter, mix, rgba } from "./paint.js";
+import { paintCanvas, painter, mix, rgba } from "./paint.js";
 
 const LEAF = ["#1f5a36", "#35853c", "#6bb344", "#b5d95c", "#f2f5a4"];
 
@@ -54,10 +54,10 @@ function mountain(p, x, y, w, h) {
 }
 
 export function paintMap(canvas, W, H, box, roadD) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
-  const ctx = canvas.getContext("2d");
+  paintCanvas(canvas, W, H, (ctx, dpr) => drawMap(ctx, dpr, W, H, box, roadD));
+}
+
+function drawMap(ctx, dpr, W, H, box, roadD) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const sea = painter(ctx, 5);
   sea.wash(0, 0, W, H, [[0, "#3ab7e6"], [0.45, "#27a3d2"], [1, "#1c6fb4"]]);

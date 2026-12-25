@@ -12,7 +12,7 @@
 //   air  — unosi się w powietrzu          pond — siedzi na liściu lilii
 // NPC stoi w lewym dolnym rogu (x≈195, stopy y≈850) — tam nie ma miejsc.
 
-import { painter, mix, rgba } from "./paint.js";
+import { paintCanvas, painter, mix, rgba } from "./paint.js";
 
 export const SCENE_W = 600;
 export const SCENE_H = 900;
@@ -624,15 +624,13 @@ export function mountScene(host, frontHost, id) {
   const key = `${id}|${w}|${h}`;
   if (host.dataset.key === key) return; // ta sama scena już wisi
   host.dataset.key = key;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const layer = (paint, seed) => {
     const c = document.createElement("canvas");
-    c.width = Math.round(w * dpr);
-    c.height = Math.round(h * dpr);
-    const ctx = c.getContext("2d");
-    const { s, dx, dy } = cover(w, h);
-    ctx.setTransform(s * dpr, 0, 0, s * dpr, dx * dpr, dy * dpr);
-    paint(painter(ctx, seed));
+    paintCanvas(c, w, h, (ctx, dpr) => {
+      const { s, dx, dy } = cover(w, h);
+      ctx.setTransform(s * dpr, 0, 0, s * dpr, dx * dpr, dy * dpr);
+      paint(painter(ctx, seed));
+    });
     return c;
   };
   const seed = [...id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);

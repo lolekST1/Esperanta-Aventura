@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="eo">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#3d4fb8">
+  <title>Esperanta Aventuro</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/baloo-2-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Wspólne definicje grafiki: światło ikon + gradienty. Gradienty postaci
+       (c-*) dokłada main.js z characters.js. Celowo width/height 0 zamiast
+       display:none — ukryte defs potrafią wyłączać gradienty i filtry. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <!-- Ikony przedmiotów: miękki blask z lewej góry, cień od prawego dołu -->
+      <filter id="o-lit" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="4.2" result="b"/>
+        <feSpecularLighting in="b" surfaceScale="5" specularConstant="0.62" specularExponent="15" lighting-color="#ffffff" result="sp">
+          <feDistantLight azimuth="232" elevation="46"/>
+        </feSpecularLighting>
+        <feComposite in="sp" in2="SourceAlpha" operator="in" result="spec"/>
+        <feOffset in="b" dx="-3.5" dy="-4.5" result="off"/>
+        <feComposite in="SourceAlpha" in2="off" operator="out" result="edge"/>
+        <feFlood flood-color="#5a1450" flood-opacity="0.3"/>
+        <feComposite in2="edge" operator="in" result="shade"/>
+        <feColorMatrix in="SourceGraphic" type="saturate" values="1.35" result="vivid"/>
+        <feMerge><feMergeNode in="vivid"/><feMergeNode in="shade"/><feMergeNode in="spec"/></feMerge>
+      </filter>
+      <linearGradient id="g-gold" x1="0" y1="0" x2="0.3" y2="1">
+        <stop offset="0%" stop-color="#ffe68a"/><stop offset="55%" stop-color="#ffc53d"/><stop offset="100%" stop-color="#f0962a"/>
+      </linearGradient>
+      <linearGradient id="g-balloon" x1="0.1" y1="0" x2="0.7" y2="1">
+        <stop offset="0%" stop-color="#ff9a78"/><stop offset="50%" stop-color="#f4544c"/><stop offset="100%" stop-color="#b8264c"/>
+      </linearGradient>
+      <linearGradient id="g-basket" x1="0" y1="0" x2="0.3" y2="1">
+        <stop offset="0%" stop-color="#e2b06a"/><stop offset="100%" stop-color="#94602f"/>
+      </linearGradient>
+      <radialGradient id="g-sea" cx="42%" cy="30%" r="80%">
+        <stop offset="0%" stop-color="#8ff0ec"/><stop offset="55%" stop-color="#36b6d8"/><stop offset="100%" stop-color="#2272b8"/>
+      </radialGradient>
+      <radialGradient id="g-land" cx="45%" cy="38%" r="80%">
+        <stop offset="0%" stop-color="#d8f07a"/><stop offset="55%" stop-color="#83c950"/><stop offset="100%" stop-color="#3f9648"/>
+      </radialGradient>
+      <radialGradient id="g-tree" cx="38%" cy="28%" r="80%">
+        <stop offset="0%" stop-color="#c4ea68"/><stop offset="60%" stop-color="#5fb04a"/><stop offset="100%" stop-color="#2a7a42"/>
+      </radialGradient>
+      <linearGradient id="g-mtn" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0%" stop-color="#cdbdf2"/><stop offset="100%" stop-color="#6a5ea8"/>
+      </linearGradient>
+    </defs>
+  </svg>
+  <svg id="character-defs" width="0" height="0" style="position:absolute" aria-hidden="true"></svg>
+
+  <!-- Rama gry: na telefonie cały ekran, na szerokim — wyśrodkowany pion -->
+  <div id="app">
+
+    <!-- Wspólny pasek górny -->
+    <header id="topbar" class="hidden">
+      <button id="btn-map" class="icon-button hidden" aria-label="mapo"></button>
+      <div id="star-counter" aria-label="steloj"><span id="avatar-chip"></span><span id="star-icon"></span><span id="star-count">0</span></div>
+      <span class="spacer"></span>
+      <button id="btn-story-replay" class="icon-button map-only" aria-label="rakonto"></button>
+      <button id="btn-voice" class="icon-button map-only" aria-label="voĉo"></button>
+    </header>
+
+    <!-- Ekran startowy -->
+    <section id="start-screen" class="screen">
+      <div id="start-bg" class="scene-bg"></div>
+      <div id="start-npc" class="start-npc talker"></div>
+      <div id="start-front" class="scene-front"></div>
+      <div id="lang-switch" class="lang-switch"></div>
+      <h1 class="logo"><span>Esperanta</span><span>Aventuro</span></h1>
+      <button id="btn-start" class="big-button start-button"></button>
+    </section>
+
+    <!-- Bajka wprowadzająca i kreator postaci -->
+    <section id="story-screen" class="screen hidden">
+      <div id="story-bg" class="scene-bg"></div>
+      <div class="story-inner">
+        <div id="story-scene" class="story-scene talker"></div>
+        <p id="story-text" class="story-text"></p>
+        <div id="avatar-grid" class="avatar-grid hidden"></div>
+        <div id="color-grid" class="color-grid hidden"></div>
+        <button id="btn-avatar-ok" class="big-button round hidden" aria-label="jes"></button>
+        <button id="btn-story-next" class="big-button round" aria-label="sekva"></button>
+      </div>
+    </section>
+
+    <!-- Mapa wyspy (malowana w js/mapArt.js) -->
+    <section id="map-screen" class="screen hidden">
+      <canvas id="map-paint" class="map-paint"></canvas>
+      <div id="map-canvas" class="map-canvas">
+        <div id="map-markers" class="map-markers"></div>
+        <div id="map-avatar" class="map-avatar"><span id="map-avatar-art"></span></div>
+      </div>
+      <nav class="dock">
+        <button id="btn-wardrobe" class="dock-button"></button>
+        <button id="btn-vortaro" class="dock-button"></button>
+        <button id="btn-echo" class="dock-button"></button>
+      </nav>
+    </section>
+
+    <!-- Główny ekran gry -->
+    <section id="game-screen" class="screen hidden">
+      <div id="zone-bg" class="scene-bg"></div>
+      <div id="npc" class="npc"></div>
+      <div id="objects" class="objects"></div>
+      <div id="zone-front" class="scene-front"></div>
+      <div id="bubble" class="bubble">
+        <span id="instruction"></span>
+        <button id="btn-speak" class="speak-button" aria-label="ripeti"></button>
+      </div>
+      <div id="catch-tray" class="catch-tray hidden"></div>
+      <!-- Słowo-umiejętność strefy: ❓ dopóki nieznane, potem ikona akcji -->
+      <button id="btn-skill" class="skill-spot hidden" aria-label="speciala ago"></button>
+      <div id="reward-toast" class="reward-toast hidden">
+        <span id="reward-emoji"></span>
+        <span id="reward-word"></span>
+      </div>
+    </section>
+
+    <!-- Ekran końcowy strefy -->
+    <section id="win-screen" class="screen hidden">
+      <div id="win-bg" class="scene-bg"></div>
+      <div class="win-inner">
+        <h2 id="win-title"></h2>
+        <p id="win-text" class="story-text"></p>
+        <div id="win-stars" class="win-stars"></div>
+        <div class="win-buttons">
+          <button id="btn-map-win" class="big-button"></button>
+          <button id="btn-replay" class="big-button secondary"></button>
+        </div>
+        <div id="win-npc" class="win-npc-row talker"></div>
+      </div>
+    </section>
+
+    <!-- Finał całej wyspy -->
+    <section id="island-win-screen" class="screen hidden">
+      <div id="island-bg" class="scene-bg"></div>
+      <div class="win-inner">
+        <h2 id="island-win-title"></h2>
+        <p id="island-win-text" class="story-text"></p>
+        <div id="island-win-stars" class="win-stars"></div>
+        <button id="btn-island-continue" class="big-button"></button>
+        <div id="island-win-npcs" class="island-win-npcs"></div>
+      </div>
+    </section>
+
+    <!-- Garderoba -->
+    <section id="wardrobe-screen" class="screen hidden">
+      <div id="wardrobe-bg" class="scene-bg"></div>
+      <div id="wardrobe-figure" class="wardrobe-figure"></div>
+      <div class="wardrobe-panel">
+        <div id="wardrobe-word" class="wardrobe-word"></div>
+        <div id="wardrobe-shelf" class="wardrobe-shelf"></div>
+      </div>
+    </section>
+
+    <!-- Mia ĝardeno -->
+    <section id="garden-screen" class="screen hidden">
+      <div id="garden-bg" class="scene-bg"></div>
+      <div id="garden-items" class="garden-items"></div>
+      <div id="garden-front" class="scene-front"></div>
+      <div id="garden-tray" class="garden-tray"></div>
+    </section>
+
+    <!-- Album naklejek ze słówkami -->
+    <section id="vortaro-screen" class="screen overlay hidden">
+      <div class="album-head">
+        <h2 id="vortaro-title"></h2>
+        <button id="btn-close-vortaro" class="icon-button" aria-label="fermi"></button>
+      </div>
+      <div id="vortaro-grid" class="album"></div>
+      <div id="album-bar" class="album-bar hidden"></div>
+    </section>
+
+    <!-- Papuga-echo -->
+    <section id="echo-screen" class="screen overlay hidden">
+      <div id="echo-bg" class="scene-bg"></div>
+      <button id="btn-close-echo" class="icon-button echo-close" aria-label="fermi"></button>
+      <div class="echo-card"><span id="echo-emoji" class="echo-emoji"></span><span id="echo-word" class="echo-word"></span></div>
+      <div id="echo-papago" class="echo-papago"></div>
+      <p id="echo-note" class="echo-note hidden"></p>
+      <div class="echo-buttons">
+        <button id="btn-echo-say" class="icon-button big" aria-label="ripeti"></button>
+        <button id="btn-echo-mic" class="mic-button" aria-label="diru"></button>
+        <button id="btn-echo-next" class="icon-button big next" aria-label="sekva"></button>
+      </div>
+    </section>
+
+    <!-- Wybór głosu lektora (ekran dla rodzica) -->
+    <section id="voice-screen" class="screen overlay parent hidden">
+      <div class="parent-box">
+        <h2 id="voice-title"></h2>
+        <p id="voice-hint-1" class="voice-hint"></p>
+        <div id="voice-list" class="voice-list"></div>
+
+        <div id="tricky-words-section">
+          <p id="voice-hint-2" class="voice-hint"></p>
+          <div id="tricky-words" class="tricky-list"></div>
+        </div>
+
+        <div id="voice-log" class="voice-log hidden"></div>
+
+        <button id="btn-toggle-diagnostics" class="link-button"></button>
+        <div id="voice-diagnostics" class="voice-diagnostics hidden"></div>
+
+        <button id="btn-close-voice" class="big-button"></button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Duszek ręki: poza ramą, bo pozycja liczona jest w pikselach okna -->
+  <div id="ghost-hand" class="ghost-hand hidden" aria-hidden="true"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -195,12 +195,12 @@ async function gemini(apiKey, model, body) {
 }
 
 // WAV/mp3/PCM (od sekundy `from`) → mp3 z obciętą ciszą i wyrównaną głośnością.
-function convert(audio, isFile, from) {
+function convert(audio, isFile, from, simple) {
   return new Promise((resolve, reject) => {
     const input = isFile ? ["-i", "pipe:0"] : ["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0"];
     const trim = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05";
     const ff = spawn("ffmpeg", ["-v", "error", ...input,
-      "-af", `atrim=start=${from},asetpts=PTS-STARTPTS,${trim},areverse,${trim},areverse,apad=pad_dur=0.12,loudnorm=I=-17:TP=-1.5:LRA=11`,
+      "-af", `atrim=start=${from},asetpts=PTS-STARTPTS,${trim},${simple ? "" : `areverse,${trim},areverse,`}apad=pad_dur=0.12,loudnorm=I=-17:TP=-1.5:LRA=11`,
       "-ar", "24000", "-ac", "1", "-b:a", "64k", "-f", "mp3", "pipe:1"]);
     const timer = setTimeout(() => { ff.kill("SIGKILL"); reject(new Error("ffmpeg się zawiesił")); }, 20000);
     const out = [];
@@ -215,10 +215,11 @@ function convert(audio, isFile, from) {
 }
 
 // ffmpeg 6.1 co jakiś czas zawiesza się już po wczytaniu dźwięku. Płatne
-// ujęcie szkoda tracić, więc konwersję ponawiamy.
+// ujęcie szkoda tracić, więc ponawiamy, już bez przycinania ciszy na końcu
+// (areverse) — przyczyny zawieszeń nie znamy, prostszy filtr omija podejrzany.
 async function toMp3(audio, isFile, from = 0) {
   for (let i = 0; ; i++) {
-    try { return await convert(audio, isFile, from); } catch (e) { if (i === 2) throw e; }
+    try { return await convert(audio, isFile, from, i > 0); } catch (e) { if (i === 2) throw e; }
   }
 }
 
